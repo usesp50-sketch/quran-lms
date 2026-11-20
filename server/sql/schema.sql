@@ -1,0 +1,216 @@
+CREATE DATABASE IF NOT EXISTS quran_lms CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE quran_lms;
+
+-- ============ USERS & AUTH ============
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(190) NOT NULL UNIQUE,
+  phone VARCHAR(30) NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('admin','teacher','student') NOT NULL DEFAULT 'student',
+  status ENUM('pending','active','rejected') NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- ============ COURSES & LESSONS ============
+CREATE TABLE IF NOT EXISTS courses (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(180) NOT NULL,
+  description TEXT NULL,
+  teacher_id INT NULL,
+  level ENUM('beginner','intermediate','advanced') NOT NULL DEFAULT 'beginner',
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_course_teacher FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS lessons (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  course_id INT NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  content MEDIUMTEXT NULL,
+  video_url VARCHAR(500) NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_lesson_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============ ENROLLMENTS (admin approved) ============
+CREATE TABLE IF NOT EXISTS enrollments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  course_id INT NOT NULL,
+  status ENUM('pending','active','rejected') NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_enrollment (student_id, course_id),
+  CONSTRAINT fk_enroll_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_enroll_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============ LIVE CLASSES (Jitsi) ============
+CREATE TABLE IF NOT EXISTS classes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  course_id INT NULL,
+  teacher_id INT NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  type ENUM('one_on_one','batch') NOT NULL DEFAULT 'batch',
+  scheduled_at DATETIME NOT NULL,
+  duration_min INT NOT NULL DEFAULT 40,
+  room_name VARCHAR(120) NOT NULL,
+  status ENUM('scheduled','live','ended','cancelled') NOT NULL DEFAULT 'scheduled',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_class_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE SET NULL,
+  CONSTRAINT fk_class_teacher FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS attendance (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  class_id INT NOT NULL,
+  student_id INT NOT NULL,
+  status ENUM('present','absent','late','left_early') NOT NULL DEFAULT 'present',
+  joined_at DATETIME NULL,
+  UNIQUE KEY uq_attendance (class_id, student_id),
+  CONSTRAINT fk_att_class FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_att_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============ RECORDINGS (YouTube unlisted) ============
+CREATE TABLE IF NOT EXISTS recordings (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  class_id INT NULL,
+  course_id INT NULL,
+  lesson_id INT NULL,
+  title VARCHAR(180) NOT NULL,
+  youtube_url VARCHAR(500) NULL,
+  source ENUM('youtube','upload') NOT NULL DEFAULT 'youtube',
+  file_url VARCHAR(500) NULL,
+  public_id VARCHAR(255) NULL,
+  file_size BIGINT NULL,
+  mime_type VARCHAR(100) NULL,
+  duration_min INT NULL,
+  created_by INT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_rec_class FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE SET NULL,
+  CONSTRAINT fk_rec_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE SET NULL,
+  CONSTRAINT fk_rec_lesson FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE SET NULL,
+  CONSTRAINT fk_rec_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ============ ASSIGNMENTS & SUBMISSIONS (tilawat audio) ============
+CREATE TABLE IF NOT EXISTS assignments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  course_id INT NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  description TEXT NULL,
+  due_date DATE NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_assign_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS submissions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  assignment_id INT NOT NULL,
+  student_id INT NOT NULL,
+  type ENUM('text','audio','video') NOT NULL DEFAULT 'text',
+  text_answer TEXT NULL,
+  file_path VARCHAR(500) NULL,
+  public_id VARCHAR(255) NULL,
+  marks DECIMAL(5,2) NULL,
+  feedback TEXT NULL,
+  graded_by INT NULL,
+  submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  graded_at DATETIME NULL,
+  UNIQUE KEY uq_submission (assignment_id, student_id),
+  CONSTRAINT fk_sub_assign FOREIGN KEY (assignment_id) REFERENCES assignments(id) ON DELETE CASCADE,
+  CONSTRAINT fk_sub_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_sub_grader FOREIGN KEY (graded_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ============ QUIZZES (MCQ auto-graded) ============
+CREATE TABLE IF NOT EXISTS quizzes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  course_id INT NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  description TEXT NULL,
+  time_limit_min INT NOT NULL DEFAULT 0,
+  passing_score INT NOT NULL DEFAULT 50,
+  is_published TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_quiz_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS quiz_questions (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  quiz_id INT NOT NULL,
+  question TEXT NOT NULL,
+  options JSON NOT NULL,
+  correct_index TINYINT NOT NULL,
+  marks INT NOT NULL DEFAULT 1,
+  CONSTRAINT fk_qq_quiz FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  quiz_id INT NOT NULL,
+  student_id INT NOT NULL,
+  score DECIMAL(6,2) NOT NULL DEFAULT 0,
+  answers JSON NULL,
+  started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  submitted_at DATETIME NULL,
+  CONSTRAINT fk_attempt_quiz FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_attempt_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============ EXAMS & RESULTS ============
+CREATE TABLE IF NOT EXISTS exams (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  course_id INT NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  exam_date DATE NULL,
+  total_marks INT NOT NULL DEFAULT 100,
+  type ENUM('written','viva','tilawat') NOT NULL DEFAULT 'written',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_exam_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS exam_results (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  exam_id INT NOT NULL,
+  student_id INT NOT NULL,
+  marks DECIMAL(6,2) NOT NULL DEFAULT 0,
+  grade VARCHAR(5) NULL,
+  remarks TEXT NULL,
+  graded_by INT NULL,
+  graded_at DATETIME NULL,
+  UNIQUE KEY uq_result (exam_id, student_id),
+  CONSTRAINT fk_result_exam FOREIGN KEY (exam_id) REFERENCES exams(id) ON DELETE CASCADE,
+  CONSTRAINT fk_result_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_result_grader FOREIGN KEY (graded_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ============ FEES (manual records) ============
+CREATE TABLE IF NOT EXISTS fee_invoices (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  student_id INT NOT NULL,
+  period VARCHAR(7) NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  due_date DATE NULL,
+  status ENUM('unpaid','partial','paid') NOT NULL DEFAULT 'unpaid',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_invoice (student_id, period),
+  CONSTRAINT fk_inv_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS fee_payments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  invoice_id INT NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  method ENUM('cash','bank','jazzcash','easypaisa','other') NOT NULL DEFAULT 'cash',
+  paid_at DATE NOT NULL,
+  received_by INT NULL,
+  notes VARCHAR(255) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_pay_invoice FOREIGN KEY (invoice_id) REFERENCES fee_invoices(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pay_receiver FOREIGN KEY (received_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB;

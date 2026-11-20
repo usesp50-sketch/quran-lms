@@ -1,0 +1,32 @@
+[Unit]
+Description=Quran LMS API (Node/Express)
+Documentation=file:///var/www/quran-lms/README.md
+After=network-online.target mysql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=qlms
+Group=qlms
+WorkingDirectory=/var/www/quran-lms/server
+EnvironmentFile=/var/www/quran-lms/server/.env
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+KillSignal=SIGINT
+
+# hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/www/quran-lms/server/uploads
+
+# logs -> journalctl -u quran-lms -f
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=quran-lms
+
+[Install]
+WantedBy=multi-user.target

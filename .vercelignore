@@ -1,0 +1,9 @@
+server/uploads/
+server/scripts/
+server/.env
+server/.env.*
+client/.env
+client/.env.*
+deploy/
+jitsi/
+*.md

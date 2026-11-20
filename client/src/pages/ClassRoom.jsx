@@ -1,0 +1,521 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api, getToken } from "../api";
+import { useAuth } from "../auth";
+import ClassRecorder from "../components/ClassRecorder";
+import JitsiRoom from "../components/JitsiRoom";
+
+const fmt = (d) =>
+  new Date(d).toLocaleString("en-GB", {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+function roomUrl(domain, room, name) {
+  const hash = [
+    `userInfo.displayName="${encodeURIComponent(name)}"`,
+    "config.prejoinPageEnabled=false",
+    "config.disableDeepLinking=true",
+    "config.startWithAudioMuted=false",
+    "config.startWithVideoMuted=false",
+    "interfaceConfig.SHOW_JITSI_WATERMARK=false",
+    "interfaceConfig.MOBILE_APP_PROMO=false",
+  ].join("&");
+  return `https://${domain}/${room}#${hash}`;
+}
+
+export default function ClassRoom() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [attendance, setAttendance] = useState([]);
+  const [attLoaded, setAttLoaded] = useState(false);
+  const [recordings, setRecordings] = useState([]);
+  const [busyStudent, setBusyStudent] = useState(null);
+  const [meeting, setMeeting] = useState("loading"); // loading | live | left
+  const [roomKey, setRoomKey] = useState(0);
+  const [ending, setEnding] = useState(false);
+  const [theater, setTheater] = useState(false);
+  const [deviceTest, setDeviceTest] = useState(null); // null | "testing" | {ok,...}
+  const joinedRef = useRef(false);
+  const recorderRef = useRef(null);
+
+  async function load() {
+    try {
+      const d = await api(`/classes/${id}`);
+      setData(d);
+      if (d.class && (user.role === "admin" || (user.role === "teacher" && d.class.teacher_id === user.id))) {
+        const a = await api(`/classes/${id}/attendance`);
+        setAttendance(a.attendance);
+        setAttLoaded(true);
+      }
+      if (d.class) {
+        const r = await api(`/recordings?class_id=${id}`);
+        setRecordings(r.recordings || []);
+      }
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  // Check every 20s whether the class ended (students leave when the teacher ends it)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      load();
+    }, 20000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  // student auto-marks attendance once when joining
+  useEffect(() => {
+    if (!data || user.role !== "student") return;
+    if (!data.inWindow || data.attendance || joinedRef.current) return;
+    joinedRef.current = true;
+    (async () => {
+      setJoining(true);
+      try {
+        await api(`/classes/${id}/join`, { method: "POST" });
+        await load();
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setJoining(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  async function mark(studentId, status) {
+    setBusyStudent(studentId);
+    try {
+      await api(`/classes/${id}/attendance/${studentId}`, { method: "PATCH", body: { status } });
+      const a = await api(`/classes/${id}/attendance`);
+      setAttendance(a.attendance);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusyStudent(null);
+    }
+  }
+
+  if (error && !data) return <div className="alert">{error}</div>;
+  if (!data) return <div className="card muted">Loading class...</div>;
+
+  const c = data.class;
+  const isManager = user.role === "admin" || (user.role === "teacher" && c.teacher_id === user.id);
+  const ended = c.status === "ended";
+  const canSeeRoom =
+    data.jitsiDomain && c.room_name && (isManager || data.attendance || data.canJoin);
+  const showFrame = canSeeRoom && !ended;
+
+  async function onJitsiJoined() {
+    setMeeting("live");
+    if (isManager && c.status === "scheduled") {
+      try {
+        await api(`/classes/${c.id}/status`, { method: "PATCH", body: { status: "live" } });
+        await load();
+      } catch {
+        // A failed status update must not interrupt the class
+      }
+    }
+  }
+
+  async function endClass() {
+    if (!window.confirm("End this class? The meeting will close and students will see 'class ended'.")) return;
+    setEnding(true);
+    try {
+      await api(`/classes/${c.id}/status`, { method: "PATCH", body: { status: "ended" } });
+      setMeeting("left");
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setEnding(false);
+    }
+  }
+
+  async function reopenClass() {
+    setEnding(true);
+    try {
+      await api(`/classes/${c.id}/status`, { method: "PATCH", body: { status: "live" } });
+      setMeeting("loading");
+      setRoomKey((k) => k + 1);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setEnding(false);
+    }
+  }
+
+  function rejoin() {
+    setMeeting("loading");
+    setRoomKey((k) => k + 1);
+  }
+
+  async function testDevices() {
+    setDeviceTest("testing");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+      const audio = stream.getAudioTracks().length;
+      const video = stream.getVideoTracks().length;
+      const names = [...stream.getAudioTracks(), ...stream.getVideoTracks()].map((t) => t.label);
+      stream.getTracks().forEach((t) => t.stop());
+      setDeviceTest({ ok: true, audio, video, names });
+    } catch (e) {
+      let micOnly = false;
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+        micOnly = s.getAudioTracks().length > 0;
+        s.getTracks().forEach((t) => t.stop());
+      } catch {
+        // No microphone either
+      }
+      setDeviceTest({ ok: false, micOnly, name: e.name, message: e.message });
+    }
+  }
+
+  return (
+    <>
+      <div className="page-actions">
+        <div>
+          <div className="btn-row">
+            <span className={`badge ${c.status === "live" ? "st-active" : "st-pending"}`}>{c.status}</span>
+            <span className="badge">{c.type === "one_on_one" ? "1-on-1" : "Batch"}</span>
+          </div>
+          <h2 style={{ marginTop: 8 }}>{c.title}</h2>
+          <div className="muted">
+            {c.course_title} · {fmt(c.scheduled_at)} · {c.duration_min} min
+          </div>
+        </div>
+        <div className="btn-row">
+          {showFrame && (
+            <button className="btn light" onClick={() => setTheater((t) => !t)}>
+              {theater ? "Smaller view" : "Bigger view"}
+            </button>
+          )}
+          {showFrame && (
+            <a
+              className="btn light"
+              href={roomUrl(data.jitsiDomain, c.room_name, user.name)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open in new tab
+            </a>
+          )}
+          <Link className="btn light" to="/classes">
+            Back
+          </Link>
+          {isManager && showFrame && (
+            <button className="danger" disabled={ending} onClick={endClass}>
+              {ending ? "Ending..." : "End class"}
+            </button>
+          )}
+          {isManager && (
+            <Link className="btn light" to={`/classes/${c.id}/edit`}>
+              Edit
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {error && <div className="alert">{error}</div>}
+
+      {joining && <div className="card muted">Marking attendance...</div>}
+
+      {!canSeeRoom && (
+        <div className="card lock">
+          <h3>Room cannot be opened</h3>
+          <p className="muted">
+            {user.role === "student"
+              ? "You can join from 30 minutes before the class until 30 minutes after it ends."
+              : "The class was cancelled or the room is unavailable."}
+          </p>
+        </div>
+      )}
+
+      {canSeeRoom && (
+        <div className={`class-room${theater ? " theater" : ""}`}>
+          <div className="room-frame">
+            {ended ? (
+              <div className="room-state">
+                <span className="room-state-icon">✓</span>
+                <h3>Class ended</h3>
+                <p className="muted small">
+                  This class was ended by {c.teacher_name}. You can view the recording and attendance below.
+                </p>
+                <div className="btn-row">
+                  {isManager && (
+                    <button className="btn light small" disabled={ending} onClick={reopenClass}>
+                      {ending ? "Opening..." : "Reopen class"}
+                    </button>
+                  )}
+                  <Link className="btn light small" to="/classes">
+                    Classes
+                  </Link>
+                  {isManager && (
+                    <Link
+                      className="btn light small"
+                      to={`/recordings/new?course_id=${c.course_id}&class_id=${c.id}`}
+                    >
+                      + Add recording
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ) : meeting === "left" ? (
+              <div className="room-state">
+                <span className="room-state-icon">⎋</span>
+                <h3>Meeting chhor di</h3>
+                <p className="muted small">
+                  You left the call. Join again — the class is still running.
+                </p>
+                <div className="btn-row">
+                  <button className="btn small" onClick={rejoin}>
+                    Join again
+                  </button>
+                  {isManager && (
+                    <button className="small danger" disabled={ending} onClick={endClass}>
+                      {ending ? "Ending..." : "End class"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <JitsiRoom
+                key={roomKey}
+                domain={data.jitsiDomain}
+                roomName={c.room_name}
+                displayName={user.name}
+                onJoined={onJitsiJoined}
+                onLeft={() => setMeeting("left")}
+                onRecord={() => recorderRef.current?.toggle()}
+              />
+            )}
+          </div>
+
+          <div className="room-side">
+            <div className="card">
+              <h3>Class info</h3>
+              <div className="kv">
+                <span>Course</span>
+                <b>{c.course_title}</b>
+              </div>
+              <div className="kv">
+                <span>Teacher</span>
+                <b>{c.teacher_name}</b>
+              </div>
+              <div className="kv">
+                <span>Room</span>
+                <b className="small">{c.room_name}</b>
+              </div>
+              <div className="kv">
+                <span>Duration</span>
+                <b>{c.duration_min} min</b>
+              </div>
+              <div className="kv">
+                <span>Server</span>
+                <b className="small">{data.jitsiDomain}</b>
+              </div>
+            </div>
+
+            <div className="card">
+              <h3>Camera / Mic</h3>
+              {!deviceTest && (
+                <p className="muted small" style={{ marginTop: 0 }}>
+                  If the mic/camera do not work after joining, test them here first. In the browser address bar, click the lock
+                  icon → Camera/Microphone → <b>Allow</b>, then reload the page.
+                </p>
+              )}
+              {deviceTest === "testing" && <p className="muted small">Checking devices…</p>}
+              {deviceTest && deviceTest !== "testing" && (
+                <div className={`alert ${deviceTest.ok ? "okbox" : ""}`} style={{ marginTop: 0 }}>
+                  {deviceTest.ok ? (
+                    <>
+                      <b>Mic and camera ready ✅</b>
+                      <div className="muted small">
+                        {deviceTest.audio} mic · {deviceTest.video} camera
+                        {deviceTest.names?.length ? ` — ${deviceTest.names.join(", ")}` : ""}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <b>Device problem:</b> {deviceTest.name}
+                      <div className="muted small">
+                        {deviceTest.micOnly
+                          ? "The mic works but no camera was found. If your laptop has no built-in camera, keep the camera off in Jitsi and use the mic only."
+                          : "The browser blocked permission. Click the lock icon in the address bar → Camera/Microphone → Allow, or check Windows Settings → Privacy → Camera/Microphone."}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+              <button className="btn light small" onClick={testDevices} disabled={deviceTest === "testing"}>
+                Test mic &amp; camera
+              </button>
+            </div>
+
+            {data.jitsiDomain === "meet.jit.si" && (
+              <div className="alert" style={{ marginTop: 0 }}>
+                <b>Jitsi server:</b> the free public <code>meet.jit.si</code> server allows embedding but limits
+                meetings to 95 minutes and may show Jitsi branding. For an unbranded, unlimited setup, self-host
+                Jitsi and set <code>JITSI_DOMAIN</code> in <code>server/.env</code>.
+              </div>
+            )}
+
+            {isManager && (
+              <ClassRecorder
+                ref={recorderRef}
+                cls={c}
+                onSaved={async () => {
+                  try {
+                    const r = await api(`/recordings?class_id=${id}`);
+                    setRecordings(r.recordings || []);
+                  } catch {
+                    // Keep the saved recording even if refreshing the list fails
+                  }
+                }}
+              />
+            )}
+
+            <div className="card">
+              <div className="section-head">
+                <h3>Recordings</h3>
+                {isManager && (
+                  <Link
+                    className="btn light small"
+                    to={`/recordings/new?course_id=${c.course_id}&class_id=${c.id}`}
+                  >
+                    + Add
+                  </Link>
+                )}
+              </div>
+              {recordings.length === 0 ? (
+                <p className="muted small">No recordings for this class yet.</p>
+              ) : (
+                <div className="rec-mini">
+                  {recordings.map((r) => (
+                    <div key={r.id} className="rec-mini-row">
+                      <a
+                        className="rec-mini-thumb"
+                        href={r.watch_url || r.youtube_url || "#"}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {r.youtube_id ? (
+                          <img src={`https://img.youtube.com/vi/${r.youtube_id}/mqdefault.jpg`} alt="" loading="lazy" />
+                        ) : (
+                          <span className="rec-mini-ph">
+                            <span>▶</span>
+                          </span>
+                        )}
+                      </a>
+                      <div className="rec-mini-info">
+                        <a href={r.watch_url || r.youtube_url || "#"} target="_blank" rel="noreferrer">
+                          <b>{r.title}</b>
+                        </a>
+                        <span className="muted small">
+                          {r.source === "upload" ? `MP4${r.is_audio ? " audio" : ""} · ` : "YouTube · "}
+                          {r.duration_min
+                            ? `${r.duration_min} min`
+                            : new Date(r.created_at).toLocaleDateString("en-GB")}
+                        </span>
+                      </div>
+                      {r.source === "upload" && r.id && (
+                        <a
+                          className="btn light small"
+                          href={`/api/recordings/${r.id}/download?token=${encodeURIComponent(getToken() || "")}`}
+                          download
+                          title="Download MP4"
+                        >
+                          ↓
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {user.role === "student" && (
+              <div className="card">
+                <h3>Your attendance</h3>
+                {data.attendance ? (
+                  <>
+                    <span className={`badge st-${data.attendance.status === "present" ? "active" : "pending"}`}>
+                      {data.attendance.status}
+                    </span>
+                    <p className="muted small">
+                      Marked: {new Date(data.attendance.joined_at).toLocaleTimeString("en-GB")}
+                    </p>
+                  </>
+                ) : (
+                  <p className="muted small">Not marked yet. Join during the class.</p>
+                )}
+              </div>
+            )}
+
+            {isManager && (
+              <div className="card">
+                <h3>Attendance</h3>
+                {!attLoaded ? (
+                  <p className="muted small">Loading attendance...</p>
+                ) : attendance.length === 0 ? (
+                  <p className="muted small">No enrolled students.</p>
+                ) : null}
+                <div className="att-list">
+                  {attendance.map((s) => (
+                    <div className="att-row" key={s.student_id}>
+                      <div>
+                        <b>{s.name}</b>
+                        <div className="muted small">
+                          {s.status === "not_marked" ? "not marked" : s.status}
+                        </div>
+                      </div>
+                      <div className="btn-row">
+                        <button
+                          className="small ok"
+                          disabled={busyStudent === s.student_id}
+                          onClick={() => mark(s.student_id, "present")}
+                        >
+                          P
+                        </button>
+                        <button
+                          className="small danger"
+                          disabled={busyStudent === s.student_id}
+                          onClick={() => mark(s.student_id, "absent")}
+                        >
+                          A
+                        </button>
+                        <button
+                          className="small light"
+                          disabled={busyStudent === s.student_id}
+                          onClick={() => mark(s.student_id, "late")}
+                        >
+                          L
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
