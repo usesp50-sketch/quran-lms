@@ -312,7 +312,7 @@ export default function ClassRoom() {
 
           <div className="room-side">
             {isManager && (
-              <div className="card recorder-card" style={{ position: "sticky", top: 12, zIndex: 5 }}>
+              <div style={{ position: "sticky", top: 12, zIndex: 5 }}>
                 <ClassRecorder
                   ref={recorderRef}
                   cls={c}
