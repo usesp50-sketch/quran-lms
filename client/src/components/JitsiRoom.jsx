@@ -74,8 +74,6 @@ const configOverwrite = {
     "settings",
     "hangup",
   ],
-  customToolbarButtons: [{ id: "lms-record", iconURL: RECORD_ICON, tooltip: "Record class" }],
-  buttonsWithNotifyClick: ["lms-record"],
 };
 
 const interfaceConfigOverwrite = {
