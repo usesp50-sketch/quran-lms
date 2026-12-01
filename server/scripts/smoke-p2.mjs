@@ -25,10 +25,7 @@ async function login(email, password) {
   return { token: r.data.token, user: r.data.user };
 }
 
-const localDT = (date) => {
-  const p = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}T${p(date.getHours())}:${p(date.getMinutes())}`;
-};
+const utcDT = (date) => date.toISOString().slice(0, 16).replace("T", " ");
 
 const admin = await login("admin@quran.test", "admin123");
 const teacher = await login("teacher@quran.test", "teacher123");
@@ -46,7 +43,7 @@ const nowClass = await call("/classes", {
     course_id: course.id,
     title: "Smoke Live Class",
     type: "batch",
-    scheduled_at: localDT(new Date(Date.now() - 5 * 60000)),
+    scheduled_at: utcDT(new Date(Date.now() - 5 * 60000)),
     duration_min: 40,
   },
 });
@@ -107,7 +104,7 @@ const futureClass = await call("/classes", {
     course_id: course.id,
     title: "Smoke Future Class",
     type: "one_on_one",
-    scheduled_at: localDT(new Date(Date.now() + 2 * 24 * 3600 * 1000)),
+    scheduled_at: utcDT(new Date(Date.now() + 2 * 24 * 3600 * 1000)),
     duration_min: 30,
   },
 });
@@ -132,7 +129,7 @@ const otherClass = await call("/classes", {
     course_id: otherCourse.data.id,
     title: "Not Enrolled Class",
     type: "batch",
-    scheduled_at: localDT(new Date(Date.now() - 2 * 60000)),
+    scheduled_at: utcDT(new Date(Date.now() - 2 * 60000)),
     duration_min: 40,
   },
 });
@@ -156,7 +153,7 @@ const noTeacherClass = await call("/classes", {
   body: {
     course_id: noTeacherCourse.data.id,
     title: "Impossible Class",
-    scheduled_at: localDT(new Date(Date.now() + 3600 * 1000)),
+    scheduled_at: utcDT(new Date(Date.now() + 3600 * 1000)),
   },
 });
 check("class without course teacher -> 400", noTeacherClass.status === 400);
@@ -167,7 +164,7 @@ const badDuration = await call("/classes", {
   body: {
     course_id: course.id,
     title: "Bad Duration",
-    scheduled_at: localDT(new Date()),
+    scheduled_at: utcDT(new Date()),
     duration_min: 5,
   },
 });

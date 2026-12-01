@@ -5,8 +5,11 @@ import { useAuth } from "../auth";
 import ClassRecorder from "../components/ClassRecorder";
 import JitsiRoom from "../components/JitsiRoom";
 
+const toUtcDate = (d) =>
+  new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
+
 const fmt = (d) =>
-  new Date(d).toLocaleString("en-GB", {
+  toUtcDate(d).toLocaleString("en-GB", {
     weekday: "long",
     day: "2-digit",
     month: "short",

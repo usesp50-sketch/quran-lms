@@ -3,8 +3,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 
+const toUtcDate = (d) =>
+  new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
+
 const fmt = (d) =>
-  new Date(d).toLocaleString("en-GB", {
+  toUtcDate(d).toLocaleString("en-GB", {
     weekday: "short",
     day: "2-digit",
     month: "short",
@@ -13,7 +16,7 @@ const fmt = (d) =>
   });
 
 const isUpcoming = (c) =>
-  ["scheduled", "live"].includes(c.status) && new Date(c.scheduled_at).getTime() + c.duration_min * 60000 >= Date.now();
+  ["scheduled", "live"].includes(c.status) && toUtcDate(c.scheduled_at).getTime() + c.duration_min * 60000 >= Date.now();
 
 export default function Classes() {
   const { user } = useAuth();

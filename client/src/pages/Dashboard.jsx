@@ -3,8 +3,11 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 
+const toUtcDate = (d) =>
+  new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
+
 const fmt = (d) =>
-  new Date(d).toLocaleString("en-GB", {
+  toUtcDate(d).toLocaleString("en-GB", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",

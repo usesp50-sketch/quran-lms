@@ -3,8 +3,11 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 
+const toUtcDate = (d) =>
+  new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
+
 const toLocalInput = (d) => {
-  const date = new Date(d);
+  const date = toUtcDate(d);
   const pad = (n) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
@@ -63,7 +66,9 @@ export default function ClassForm() {
         course_id: Number(form.course_id),
         title: form.title,
         type: form.type,
-        scheduled_at: form.scheduled_at,
+        scheduled_at: form.scheduled_at
+          ? new Date(form.scheduled_at).toISOString().slice(0, 19).replace("T", " ")
+          : form.scheduled_at,
         duration_min: Number(form.duration_min),
         status: form.status,
       };
