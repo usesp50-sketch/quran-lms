@@ -2,14 +2,16 @@
 
 A production-ready online Quran academy platform: live Jitsi classes, MP4 class recordings, quizzes and exams, tilawat audio submissions, enrollment approval, and manual fee records.
 
+Live HTTPS demo: **https://quran-lms-chi.vercel.app**
+
 ## Stack
 
 - **Client:** React 18 + Vite + React Router
 - **Server:** Node.js + Express + JWT auth (also runs as a Vercel serverless function)
 - **Database:** MySQL-compatible (TiDB Cloud Serverless on Vercel; local MySQL/XAMPP for development)
-- **Media storage:** Cloudinary direct uploads on Vercel; local disk + ffmpeg on VPS/local
+- **Media storage:** Vercel Blob direct uploads on Vercel; local disk + ffmpeg on VPS/local
 - **Live classes:** Jitsi External API. Default `meet.jit.si` (free public server, 95-minute limit, iframe embedding allowed). Self-hosted `meet.<domain>` recommended for production.
-- **Cost:** Free tiers only on Vercel path (Vercel Hobby + TiDB Cloud Starter + Cloudinary Free). No paid SDKs or APIs.
+- **Cost:** Free tiers only on Vercel path (Vercel Hobby + TiDB Cloud Starter + Vercel Blob). No paid SDKs or APIs.
 
 ## Deploy to Vercel (recommended for a shareable demo)
 
@@ -23,10 +25,10 @@ Full step-by-step guide: **[`VERCEL.md`](VERCEL.md)**.
    |---|---|
    | `DATABASE_URL` | `mysql://user:password@host:4000/dbname?ssl=1` (TiDB Cloud) |
    | `JWT_SECRET` | Long random string (`openssl rand -hex 32`) |
-   | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
-   | `CLOUDINARY_API_KEY` | Cloudinary API key |
-   | `CLOUDINARY_API_SECRET` | Cloudinary API secret |
-   | `UPLOAD_DRIVER` | `cloudinary` |
+   | `UPLOAD_DRIVER` | `vercel-blob` |
+   | `BLOB_READ_WRITE_TOKEN` | Created by `vercel blob store connect --add-rw-token` |
+   | `BLOB_STORE_ID` | Added automatically by Vercel |
+   | `BLOB_WEBHOOK_PUBLIC_KEY` | Added automatically by Vercel |
    | `JITSI_DOMAIN` | `meet.jit.si` or your self-hosted domain |
    | `NODE_ENV` | `production` |
    | `CLIENT_ORIGIN` | Your Vercel domain (optional) |
@@ -41,7 +43,7 @@ Full step-by-step guide: **[`VERCEL.md`](VERCEL.md)**.
 
 5. Deploy. One URL serves both the React app and the `/api` endpoints.
 
-**Why direct Cloudinary uploads?** Vercel functions have a 4.5 MB request body limit and a read-only filesystem, so large recordings cannot pass through the function. The browser uploads media directly to Cloudinary with short-lived signed credentials from `POST /api/uploads/sign`; Cloudinary also delivers MP4/M4A via on-the-fly transformations.
+**Why direct Blob uploads?** Vercel functions have a request body limit and a read-only filesystem, so large recordings cannot pass through the function. The browser uploads media directly to Vercel Blob with a short-lived client token from `POST /api/uploads/sign`; the API function only stores the metadata.
 
 ## Local / VPS setup
 
@@ -136,12 +138,12 @@ Class room behaviour:
 - `GET /api/recordings` — role-scoped, filters `?course_id=`, `?class_id=`, `?lesson_id=`
 - `GET /api/recordings/:id` — detail + `canManage`
 - `POST /api/recordings` — add a YouTube link (watch / youtu.be / shorts / embed / live)
-- `POST /api/recordings/upload` — video/audio upload (multipart `video`; Cloudinary direct upload on Vercel, local disk on VPS)
-- `GET /api/recordings/:id/download?token=<jwt>` — MP4 download with a clean filename
+- `POST /api/recordings/upload` — video/audio upload (multipart `video` locally; direct Blob upload on Vercel)
+- `GET /api/recordings/:id/download?token=<jwt>` — video download with a clean filename
 - `PUT /api/recordings/:id`, `DELETE /api/recordings/:id`
 - Response fields: `source` (`youtube` | `upload`), `file_url`, `file_ext`, `mime_type`, `file_size`, `is_audio`, `watch_url`
 
-On Vercel, Cloudinary's `f_mp4` / `f_m4a` delivery transformations guarantee MP4/M4A downloads. On local/VPS, Chrome/Edge record `video/mp4` directly; older browsers produce WebM that ffmpeg converts to MP4 (`TRANSCODE_MP4=0` disables conversion). If conversion fails, the original file is kept so no recording is lost.
+On Vercel, the recorder requests MP4 first and falls back to WebM; Vercel Blob preserves the uploaded format and serves it with `?download=1`. On local/VPS, Chrome/Edge record `video/mp4` directly; older browsers produce WebM that ffmpeg converts to MP4 (`TRANSCODE_MP4=0` disables conversion). If conversion fails, the original file is kept so no recording is lost.
 
 **Class recording:** click the red ● button in the Jitsi toolbar or **Start recording** in the side panel (screen/tab + tab audio + mic). Stopping uploads automatically and adds an MP4 to the Recordings page with a Download button. The current tab is included in the picker (`selfBrowserSurface: "include"`); tick **Share tab audio** to capture students' voices. If screen sharing fails, use **Record audio only**.
 
@@ -204,7 +206,7 @@ Total: **298 checks**. All scripts run against demo data and clean up their own 
 - P4 quizzes (auto-grade), exams/results, tilawat audio submissions ✅
 - P5 fees (manual records) ✅
 - P6 VPS deployment (Nginx + HTTPS + systemd + self-hosted Jitsi) ✅
-- P7 Vercel serverless deployment (TiDB Cloud + Cloudinary) ✅
+- P7 Vercel serverless deployment (TiDB Cloud + Vercel Blob) ✅
 
 ## Deployment guides
 

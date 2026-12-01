@@ -42,7 +42,7 @@ router.post("/sign", requireAuth, requireRole("admin", "teacher", "student"), as
         pathname,
         maximumSizeInBytes: 1024 * 1024 * 1024,
         allowedContentTypes,
-        validUntil: Math.floor(Date.now() / 1000) + 3600,
+        validUntil: Date.now() + 60 * 60 * 1000,
       });
 
       return res.json({ driver: "vercel-blob", pathname, token: clientToken });

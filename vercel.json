@@ -11,11 +11,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
-      "excludeFiles": [
-        "server/uploads/**",
-        "server/scripts/**",
-        "server/node_modules/ffmpeg-static/**"
-      ]
+      "excludeFiles": "server/{uploads,scripts,node_modules/ffmpeg-static}/**"
     }
   }
 }
