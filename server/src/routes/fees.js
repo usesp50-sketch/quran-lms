@@ -160,14 +160,27 @@ router.post("/generate", requireRole("admin"), async (req, res, next) => {
     let created = 0;
     let skipped = 0;
     for (const s of students) {
-      const [result] = await pool.query(
-        `INSERT INTO fee_invoices (student_id, period, amount, due_date, status)
-         VALUES (?, ?, ?, ?, 'unpaid')
-         ON DUPLICATE KEY UPDATE id = id`,
-        [s.id, period, amount, dueDate]
+      const [existing] = await pool.query(
+        "SELECT id FROM fee_invoices WHERE student_id = ? AND period = ? LIMIT 1",
+        [s.id, period]
       );
-      if (result.affectedRows === 1 && result.insertId) created += 1;
-      else skipped += 1;
+      if (existing.length) {
+        skipped += 1;
+        continue;
+      }
+
+      try {
+        const [result] = await pool.query(
+          `INSERT INTO fee_invoices (student_id, period, amount, due_date, status)
+           VALUES (?, ?, ?, ?, 'unpaid')`,
+          [s.id, period, amount, dueDate]
+        );
+        if (result.insertId) created += 1;
+        else skipped += 1;
+      } catch (e) {
+        if (e?.code === "ER_DUP_ENTRY") skipped += 1;
+        else throw e;
+      }
     }
 
     res.status(201).json({ created, skipped, message: `Created ${created} invoice(s); ${skipped} already existed.` });
