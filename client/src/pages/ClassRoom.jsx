@@ -206,7 +206,7 @@ export default function ClassRoom() {
         <div className="btn-row">
           {showFrame && (
             <button className="btn light" onClick={() => setTheater((t) => !t)}>
-              {theater ? "Smaller view" : "Bigger view"}
+              {theater ? "⤡ Smaller view" : "⤢ Bigger view"}
             </button>
           )}
           {showFrame && (
@@ -224,7 +224,7 @@ export default function ClassRoom() {
           </Link>
           {isManager && showFrame && (
             <button className="danger" disabled={ending} onClick={endClass}>
-              {ending ? "Ending..." : "End class"}
+              {ending ? "Ending..." : "⏹ End class"}
             </button>
           )}
           {isManager && (
@@ -282,7 +282,7 @@ export default function ClassRoom() {
             ) : meeting === "left" ? (
               <div className="room-state">
                 <span className="room-state-icon">⎋</span>
-                <h3>Meeting chhor di</h3>
+                <h3>You left the meeting</h3>
                 <p className="muted small">
                   You left the call. Join again — the class is still running.
                 </p>
@@ -311,6 +311,23 @@ export default function ClassRoom() {
           </div>
 
           <div className="room-side">
+            {isManager && (
+              <div className="card recorder-card" style={{ position: "sticky", top: 12, zIndex: 5 }}>
+                <ClassRecorder
+                  ref={recorderRef}
+                  cls={c}
+                  onSaved={async () => {
+                    try {
+                      const r = await api(`/recordings?class_id=${id}`);
+                      setRecordings(r.recordings || []);
+                    } catch {
+                      // Keep the saved recording even if refreshing the list fails
+                    }
+                  }}
+                />
+              </div>
+            )}
+
             <div className="card">
               <h3>Class info</h3>
               <div className="kv">
@@ -373,25 +390,9 @@ export default function ClassRoom() {
 
             {data.jitsiDomain === "meet.jit.si" && (
               <div className="alert" style={{ marginTop: 0 }}>
-                <b>Jitsi server:</b> the free public <code>meet.jit.si</code> server allows embedding but limits
-                meetings to 95 minutes and may show Jitsi branding. For an unbranded, unlimited setup, self-host
-                Jitsi and set <code>JITSI_DOMAIN</code> in <code>server/.env</code>.
+                <b>Note:</b> the free <code>meet.jit.si</code> server limits meetings to 95 minutes. Self-host Jitsi
+                for longer, unbranded classes.
               </div>
-            )}
-
-            {isManager && (
-              <ClassRecorder
-                ref={recorderRef}
-                cls={c}
-                onSaved={async () => {
-                  try {
-                    const r = await api(`/recordings?class_id=${id}`);
-                    setRecordings(r.recordings || []);
-                  } catch {
-                    // Keep the saved recording even if refreshing the list fails
-                  }
-                }}
-              />
             )}
 
             <div className="card">

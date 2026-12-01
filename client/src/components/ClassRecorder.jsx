@@ -330,15 +330,10 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
 
       {phase === "idle" && (
         <>
-          <ol className="rec-steps">
-            <li>
-              <b>Start recording</b> → in the picker choose <b>“Chrome Tab” → this LMS tab</b> or <b>“Entire Screen”</b>.
-            </li>
-            <li>
-              Tick <b>“Share tab audio”</b> ✅ below — this captures the students' voices.
-            </li>
-            <li>Choose <b>Allow</b> for the mic — your voice will be recorded too.</li>
-          </ol>
+          <p className="muted small" style={{ marginTop: 0 }}>
+             Choose <b>Chrome Tab → this LMS tab</b> or <b>Entire Screen</b>, tick <b>Share tab audio</b>, then allow the
+             microphone.
+           </p>
           <div className="recorder-actions">
             <button className="btn-record" onClick={() => start("screen")}>
               ● Start recording
@@ -374,7 +369,7 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
       {recording && (
         <div className="recorder-actions">
           <button className="danger" onClick={stop}>
-            ■ Stop &amp; save
+            ⏹ Stop &amp; save
           </button>
           <span className="muted small">
             You can also stop from the browser's “Stop sharing” bar — the recording saves automatically.
