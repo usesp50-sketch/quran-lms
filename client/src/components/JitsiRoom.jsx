@@ -58,7 +58,6 @@ const configOverwrite = {
   startScreenSharing: false,
   hideConferenceSubject: true,
   hideConferenceTimer: false,
-  subject: " ",
   enableNoAudioDetection: false,
   enableNoisyMicDetection: false,
   notifications: [],
