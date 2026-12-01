@@ -1,3 +1,5 @@
+import { put as putBlob } from "@vercel/blob/client";
+
 const TOKEN_KEY = "qlms_token";
 const USER_KEY = "qlms_user";
 
@@ -148,11 +150,40 @@ function directCloudinaryUpload(file, kind, onProgress) {
   });
 }
 
+function directBlobUpload(file, kind, onProgress) {
+  const name = file.name || (kind === "audio" ? "tilawat.m4a" : "recording.mp4");
+  const rawType = file.type || (kind === "audio" ? "audio/mp4" : "video/mp4");
+  const contentType = rawType.split(";")[0].trim().toLowerCase();
+
+  return api("/uploads/sign", { method: "POST", body: { kind, filename: name } }).then((sign) =>
+    putBlob(sign.pathname, file, {
+      access: "public",
+      token: sign.token,
+      contentType,
+      multipart: (file.size || 0) > 4 * 1024 * 1024,
+      onUploadProgress: ({ percentage }) => {
+        if (typeof onProgress === "function") onProgress(Math.min(100, Math.round(percentage)));
+      },
+    }).then((blob) => ({
+      public_id: blob.pathname,
+      file_url: blob.url,
+      delivery_url: blob.url,
+      file_name: name,
+      file_size: file.size || blob.size || 0,
+      file_ext: name.includes(".") ? name.split(".").pop().toLowerCase() : kind === "audio" ? "m4a" : "mp4",
+      mime_type: contentType,
+    }))
+  );
+}
+
 // Uploads a class recording and creates the database record in either driver mode.
 export async function uploadRecording(file, meta, onProgress) {
   const config = await getConfig();
-  if (config.upload_driver === "cloudinary") {
-    const media = await directCloudinaryUpload(file, "recording", onProgress);
+  if (config.upload_driver === "cloudinary" || config.upload_driver === "vercel-blob") {
+    const media =
+      config.upload_driver === "cloudinary"
+        ? await directCloudinaryUpload(file, "recording", onProgress)
+        : await directBlobUpload(file, "recording", onProgress);
     onProgress?.(100);
     return api("/recordings/upload", {
       method: "POST",
@@ -179,10 +210,13 @@ export async function uploadRecording(file, meta, onProgress) {
 // Uploads a tilawat submission in either driver mode.
 export async function uploadSubmission(assignmentId, file, meta, onProgress) {
   const config = await getConfig();
-  if (config.upload_driver === "cloudinary") {
+  if (config.upload_driver === "cloudinary" || config.upload_driver === "vercel-blob") {
     const payload = { ...(meta || {}) };
     if (file) {
-      const media = await directCloudinaryUpload(file, "audio", onProgress);
+      const media =
+        config.upload_driver === "cloudinary"
+          ? await directCloudinaryUpload(file, "audio", onProgress)
+          : await directBlobUpload(file, "audio", onProgress);
       onProgress?.(100);
       Object.assign(payload, {
         public_id: media.public_id,

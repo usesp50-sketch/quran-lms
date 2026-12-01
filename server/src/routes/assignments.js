@@ -74,7 +74,7 @@ function normalizeDate(value) {
 
 async function removeSubmissionFile(row) {
   if (!row?.file_path) return;
-  if (row.public_id) return destroyAsset(row.public_id);
+  if (row.public_id) return destroyAsset(row.public_id, row.file_path);
   if (isRemoteUrl(row.file_path)) return;
   const full = path.join(UPLOAD_DIR, path.basename(row.file_path));
   await fs.promises.unlink(full).catch(() => {});

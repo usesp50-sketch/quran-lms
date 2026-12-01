@@ -156,7 +156,7 @@ async function resolveMeta(user, body) {
 
 const deleteUploadedFile = async (rec) => {
   if (!rec || rec.source !== "upload") return;
-  if (rec.public_id) return destroyAsset(rec.public_id);
+  if (rec.public_id) return destroyAsset(rec.public_id, rec.file_url);
   if (!rec.file_url || !String(rec.file_url).startsWith("/api/uploads/recordings/")) return;
   const full = path.join(VIDEO_DIR, path.basename(String(rec.file_url)));
   await fs.promises.unlink(full).catch(() => {});

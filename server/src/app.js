@@ -18,6 +18,7 @@ import examRoutes from "./routes/exams.js";
 import feeRoutes from "./routes/fees.js";
 import uploadRoutes from "./routes/uploads.js";
 import { pool } from "./db.js";
+import { UPLOAD_DRIVER } from "./media.js";
 
 const app = express();
 const JITSI_DOMAIN = process.env.JITSI_DOMAIN || "meet.jit.si";
@@ -61,7 +62,7 @@ app.get("/api/health", async (req, res) => {
 app.get("/api/config", (req, res) => {
   res.json({
     jitsi_domain: JITSI_DOMAIN,
-    upload_driver: process.env.UPLOAD_DRIVER === "cloudinary" ? "cloudinary" : "local",
+    upload_driver: UPLOAD_DRIVER,
   });
 });
 

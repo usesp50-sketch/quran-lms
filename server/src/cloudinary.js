@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
+import { del } from "@vercel/blob";
 
+const UPLOAD_DRIVER = process.env.UPLOAD_DRIVER;
 const CLOUD = process.env.CLOUDINARY_CLOUD_NAME;
 const KEY = process.env.CLOUDINARY_API_KEY;
 const SECRET = process.env.CLOUDINARY_API_SECRET;
@@ -45,10 +47,21 @@ export function signDirectUpload({ kind = "recording", filename = "upload" }) {
 export function attachmentUrl(url, filename) {
   const clean = String(url || "").split("?")[0];
   const safe = String(filename || "download").replace(/[^\w\s.-]/g, "").replace(/\s+/g, " ").slice(0, 80);
+  if (/blob\.vercel-storage\.com/i.test(clean)) return `${clean}?download=1`;
   return clean.replace("/video/upload/", `/video/upload/fl_attachment:${encodeURIComponent(safe)}/`);
 }
 
-export async function destroyAsset(publicId) {
+export async function destroyAsset(publicId, fileUrl = null) {
+  if (UPLOAD_DRIVER === "vercel-blob") {
+    const target = String(fileUrl || publicId || "").trim();
+    if (!target) return;
+    try {
+      await del(target);
+    } catch {
+      // Deleting the DB record must still succeed if Blob storage is unavailable.
+    }
+    return;
+  }
   if (!publicId || !CLOUDINARY_READY) return;
   const timestamp = Math.floor(Date.now() / 1000);
   const form = new FormData();
