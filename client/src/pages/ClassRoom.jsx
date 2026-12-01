@@ -312,7 +312,7 @@ export default function ClassRoom() {
 
           <div className="room-side">
             {isManager && (
-              <div style={{ position: "sticky", top: 12, zIndex: 5 }}>
+              <div>
                 <ClassRecorder
                   ref={recorderRef}
                   cls={c}
