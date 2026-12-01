@@ -178,12 +178,16 @@ function directBlobUpload(file, kind, onProgress) {
 
 // Uploads a class recording and creates the database record in either driver mode.
 export async function uploadRecording(file, meta, onProgress) {
+  const kind =
+    meta?.kind === "audio" || String(file?.type || "").toLowerCase().startsWith("audio/")
+      ? "audio"
+      : "recording";
   const config = await getConfig();
   if (config.upload_driver === "cloudinary" || config.upload_driver === "vercel-blob") {
     const media =
       config.upload_driver === "cloudinary"
-        ? await directCloudinaryUpload(file, "recording", onProgress)
-        : await directBlobUpload(file, "recording", onProgress);
+        ? await directCloudinaryUpload(file, kind, onProgress)
+        : await directBlobUpload(file, kind, onProgress);
     onProgress?.(100);
     return api("/recordings/upload", {
       method: "POST",

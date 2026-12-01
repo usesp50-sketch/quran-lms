@@ -278,12 +278,15 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
     const mp4 = blob.type.includes("mp4");
     const ext = mp4 ? (audioOnlyRef.current ? "m4a" : "mp4") : "webm";
 
-    const file = new File([blob], `class-recording.${ext}`, { type: blob.type || "video/mp4" });
+    const file = new File([blob], `class-recording.${ext}`, {
+      type: blob.type || (audioOnlyRef.current ? "audio/mp4" : "video/mp4"),
+    });
     const meta = {
       course_id: String(cls.course_id),
       class_id: String(cls.id),
       title,
       duration_min: String(minutes),
+      kind: audioOnlyRef.current ? "audio" : "recording",
     };
 
     setPhase("upload");
