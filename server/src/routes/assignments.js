@@ -317,9 +317,9 @@ router.post(
       const type = media ? "audio" : "text";
       const textAnswer = String(req.body.text_answer || "").trim() || null;
       const filePath = media
-        ? media.source === "cloudinary"
-          ? media.url
-          : media.name
+        ? media.source === "local"
+          ? media.name
+          : media.url
         : null;
       const publicId = media?.publicId || null;
 
