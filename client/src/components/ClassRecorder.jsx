@@ -3,23 +3,6 @@ import { uploadRecording } from "../api";
 
 const MAX_BYTES = 1024 * 1024 * 1024;
 
-// Chromium is the only engine that can capture a browser tab (and its audio).
-// Firefox and Safari can share a screen or window, but never a tab.
-function browserInfo() {
-  if (typeof navigator === "undefined") return { engine: "other", label: "Unknown browser" };
-  const ua = navigator.userAgent || "";
-  const ver = (re) => (ua.match(re) || [])[1] || "";
-  if (/Edg\//.test(ua)) return { engine: "chromium", label: `Edge ${ver(/Edg\/(\d+)/)}` };
-  if (/OPR\//.test(ua)) return { engine: "chromium", label: `Opera ${ver(/OPR\/(\d+)/)}` };
-  if (/Firefox\//.test(ua)) return { engine: "firefox", label: `Firefox ${ver(/Firefox\/(\d+)/)}` };
-  if (/Chrome\//.test(ua)) return { engine: "chromium", label: `Chrome ${ver(/Chrome\/(\d+)/)}` };
-  if (/Safari\//.test(ua)) return { engine: "safari", label: `Safari ${ver(/Version\/(\d+)/)}` };
-  return { engine: "other", label: "Unknown browser" };
-}
-
-const { engine: BROWSER, label: BROWSER_LABEL } = browserInfo();
-const CAN_SHARE_TAB = BROWSER === "chromium";
-
 // Prefer MP4 (Chrome 126+ MediaRecorder supports it).
 // Otherwise record WebM; the server converts it to MP4 with ffmpeg.
 function pickMime(audioOnly) {
@@ -63,7 +46,7 @@ function friendlyError(e) {
 
 const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalone = false }, ref) {
   const [phase, setPhase] = useState("idle"); // idle | recording | upload | done
-  const [mode, setMode] = useState("screen"); // screen | tab | audio
+  const [mode, setMode] = useState("screen"); // screen | audio
   const [seconds, setSeconds] = useState(0);
   const [progress, setProgress] = useState(0);
   const [converting, setConverting] = useState(false);
@@ -155,13 +138,8 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
       setError("Recording is not supported in this browser. Use Chrome or Edge on desktop.");
       return;
     }
-    const needsDisplay = nextMode === "screen" || nextMode === "tab";
-    if (needsDisplay && !navigator.mediaDevices.getDisplayMedia) {
+    if (nextMode === "screen" && !navigator.mediaDevices.getDisplayMedia) {
       setError("Screen recording is not supported in this browser. Use Chrome or Edge on desktop.");
-      return;
-    }
-    if (nextMode === "tab" && !CAN_SHARE_TAB) {
-      setError("This browser cannot share a tab. Use Chrome or Edge, or press Share screen instead.");
       return;
     }
 
@@ -190,13 +168,12 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
         const display = await navigator.mediaDevices.getDisplayMedia({
           video: { frameRate: 30 },
           audio: true,
-          // Chromium: keep the current tab in the list, and pin it when the
-          // teacher explicitly chose "Share this tab" (one click, no searching).
+          // Keep tabs eligible in the picker. The tab that opened the dialog is
+          // never listed by Chrome, which is why "Record in a new tab" exists.
           selfBrowserSurface: "include",
           surfaceSwitching: "include",
           systemAudio: "include",
           monitorTypeSurfaces: "include",
-          preferCurrentTab: nextMode === "tab",
         });
         streams.push(display);
 
@@ -347,8 +324,7 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
         <h3>Class recording</h3>
         {recording && (
           <span className="rec-live">
-            <i /> REC {clock(seconds)} · {mode === "audio" ? "AUDIO" : mode === "tab" ? "TAB" : "SCREEN"} ·{" "}
-            {humanSize(sizeBytes)}
+            <i /> REC {clock(seconds)} · {mode === "audio" ? "AUDIO" : "SCREEN"} · {humanSize(sizeBytes)}
           </span>
         )}
       </div>
@@ -363,13 +339,13 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
           <p className="muted small" style={{ marginTop: 0 }}>
             {standalone ? (
               <>
-                Press <b>Share screen</b>, then pick your <b>class tab</b> (it is listed now because this recorder is a
-                separate tab). Tick <b>Share tab audio</b>, then allow the microphone.
+                Press <b>Share screen</b>, then pick the tab titled <b>Quran Academy</b> (tabs are listed here because
+                this recorder is its own tab). Tick <b>Share tab audio</b>, then allow the microphone.
               </>
             ) : (
               <>
                 Press <b>Share screen</b>, pick <b>Entire screen</b>, then tick <b>Share system audio</b> at the bottom
-                of the picker, and allow the microphone. This captures your voice and the students' voices.
+                of the picker, and allow the microphone.
               </>
             )}
           </p>
@@ -377,20 +353,19 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
             <button className="btn-record" onClick={() => start("screen")}>
               🖥 Share screen &amp; record
             </button>
-            {CAN_SHARE_TAB && !standalone && (
-              <button className="btn light small" onClick={() => start("tab")}>
-                ⧉ Share this tab
-              </button>
-            )}
             <button className="btn light small" onClick={() => start("audio")}>
               🎙 Audio only
             </button>
+            {!standalone && (
+              <a className="btn light small" href={`/record/${cls.id}`} target="_blank" rel="noreferrer">
+                ⧉ Record in a new tab
+              </a>
+            )}
           </div>
           <span className="muted small">
-            Detected: {BROWSER_LABEL} · tab sharing {CAN_SHARE_TAB ? "available" : "not available"}
-            {CAN_SHARE_TAB
-              ? ". If this tab is missing from the list, take it out of a collapsed tab group or move it to the same window."
-              : ". Use Chrome or Edge to capture tab audio."}
+            {standalone
+              ? "Keep this tab open during the class."
+              : "To record the class tab itself, use “Record in a new tab” — Chrome never lists the tab you start from."}
           </span>
         </>
       )}

@@ -51,8 +51,9 @@ export default function RecordWindow() {
       </header>
 
       <div className="alert info">
-        Keep this tab open. In the picker, choose your <b>class tab</b> (not this recorder tab) and tick{" "}
-        <b>Share tab audio</b>. Or choose <b>Entire screen</b> and tick <b>Share system audio</b>.
+        <b>1.</b> Press <b>Share screen</b> &nbsp; <b>2.</b> Pick the tab titled <b>Quran Academy</b> &nbsp;{" "}
+        <b>3.</b> Tick <b>Share tab audio</b> &nbsp; <b>4.</b> Allow the microphone. <br />
+        Or pick <b>Entire screen</b> and tick <b>Share system audio</b>.
       </div>
 
       <ClassRecorder cls={cls} standalone />
