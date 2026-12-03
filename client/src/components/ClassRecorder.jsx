@@ -61,7 +61,7 @@ function friendlyError(e) {
   }
 }
 
-const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
+const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalone = false }, ref) {
   const [phase, setPhase] = useState("idle"); // idle | recording | upload | done
   const [mode, setMode] = useState("screen"); // screen | tab | audio
   const [seconds, setSeconds] = useState(0);
@@ -361,14 +361,23 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
       {phase === "idle" && (
         <>
           <p className="muted small" style={{ marginTop: 0 }}>
-            Press <b>Share screen</b>, pick <b>Entire screen</b>, then tick <b>Share system audio</b> at the bottom of
-            the picker, and allow the microphone. This captures your voice and the students' voices.
+            {standalone ? (
+              <>
+                Press <b>Share screen</b>, then pick your <b>class tab</b> (it is listed now because this recorder is a
+                separate tab). Tick <b>Share tab audio</b>, then allow the microphone.
+              </>
+            ) : (
+              <>
+                Press <b>Share screen</b>, pick <b>Entire screen</b>, then tick <b>Share system audio</b> at the bottom
+                of the picker, and allow the microphone. This captures your voice and the students' voices.
+              </>
+            )}
           </p>
           <div className="recorder-actions">
             <button className="btn-record" onClick={() => start("screen")}>
               🖥 Share screen &amp; record
             </button>
-            {CAN_SHARE_TAB && (
+            {CAN_SHARE_TAB && !standalone && (
               <button className="btn light small" onClick={() => start("tab")}>
                 ⧉ Share this tab
               </button>

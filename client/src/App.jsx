@@ -13,6 +13,7 @@ import Enrollments from "./pages/Enrollments";
 import Classes from "./pages/Classes";
 import ClassForm from "./pages/ClassForm";
 import ClassRoom from "./pages/ClassRoom";
+import RecordWindow from "./pages/RecordWindow";
 import Recordings from "./pages/Recordings";
 import RecordingForm from "./pages/RecordingForm";
 import Quizzes from "./pages/Quizzes";
@@ -61,6 +62,7 @@ export default function App() {
       <Route path="/pending" element={<Pending />} />
 
       <Route element={<Protected />}>
+        <Route path="/record/:id" element={<RecordWindow />} />
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
 

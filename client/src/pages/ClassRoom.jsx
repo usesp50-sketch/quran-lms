@@ -325,6 +325,13 @@ export default function ClassRoom() {
                     }
                   }}
                 />
+                <p className="muted small" style={{ marginTop: 8 }}>
+                  Tab missing in the sharing list?{" "}
+                  <Link to={`/record/${id}`} target="_blank" rel="noreferrer">
+                    Open the recorder in its own tab
+                  </Link>{" "}
+                  — the class tab then appears in the picker.
+                </p>
               </div>
             )}
 

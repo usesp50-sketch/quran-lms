@@ -184,6 +184,41 @@ button.danger { background: #a83232; }
   margin-bottom: 14px;
   font-size: 14px;
 }
+.alert.info {
+  background: #eef4ff;
+  border-color: #cfdffb;
+  color: #1d3f7a;
+}
+
+/* ---------- standalone recorder tab ---------- */
+.record-window {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 28px 20px 60px;
+}
+.record-window-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.record-window-head h1 {
+  margin: 2px 0 4px;
+  font-size: 22px;
+}
+.record-window-head p { margin: 0; }
+.record-window-brand {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+}
+.record-window .recorder { margin-top: 4px; }
+@media (max-width: 560px) {
+  .record-window-head { flex-direction: column; }
+}
 
 /* ---------- auth screens ---------- */
 .auth {
