@@ -3,6 +3,20 @@ import { uploadRecording } from "../api";
 
 const MAX_BYTES = 1024 * 1024 * 1024;
 
+// Chromium is the only engine that can capture a browser tab (and its audio).
+// Firefox and Safari can share a screen or window, but never a tab.
+function detectBrowser() {
+  if (typeof navigator === "undefined") return "other";
+  const ua = navigator.userAgent || "";
+  if (/Firefox\//.test(ua)) return "firefox";
+  if (/Edg\//.test(ua) || /OPR\//.test(ua) || /Chrome\//.test(ua) || /Chromium\//.test(ua)) return "chromium";
+  if (/Safari\//.test(ua)) return "safari";
+  return "other";
+}
+
+const BROWSER = detectBrowser();
+const CAN_SHARE_TAB = BROWSER === "chromium";
+
 // Prefer MP4 (Chrome 126+ MediaRecorder supports it).
 // Otherwise record WebM; the server converts it to MP4 with ffmpeg.
 function pickMime(audioOnly) {
@@ -46,7 +60,7 @@ function friendlyError(e) {
 
 const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
   const [phase, setPhase] = useState("idle"); // idle | recording | upload | done
-  const [mode, setMode] = useState("screen"); // screen | audio
+  const [mode, setMode] = useState("screen"); // screen | tab | audio
   const [seconds, setSeconds] = useState(0);
   const [progress, setProgress] = useState(0);
   const [converting, setConverting] = useState(false);
@@ -138,8 +152,13 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
       setError("Recording is not supported in this browser. Use Chrome or Edge on desktop.");
       return;
     }
-    if (nextMode === "screen" && !navigator.mediaDevices.getDisplayMedia) {
+    const needsDisplay = nextMode === "screen" || nextMode === "tab";
+    if (needsDisplay && !navigator.mediaDevices.getDisplayMedia) {
       setError("Screen recording is not supported in this browser. Use Chrome or Edge on desktop.");
+      return;
+    }
+    if (nextMode === "tab" && !CAN_SHARE_TAB) {
+      setError("This browser cannot share a tab. Use Chrome or Edge, or press Share screen instead.");
       return;
     }
 
@@ -168,11 +187,13 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
         const display = await navigator.mediaDevices.getDisplayMedia({
           video: { frameRate: 30 },
           audio: true,
-          // Include the current tab in the picker ("software tab")
+          // Chromium: keep the current tab in the list, and pin it when the
+          // teacher explicitly chose "Share this tab" (one click, no searching).
           selfBrowserSurface: "include",
           surfaceSwitching: "include",
           systemAudio: "include",
           monitorTypeSurfaces: "include",
+          preferCurrentTab: nextMode === "tab",
         });
         streams.push(display);
 
@@ -253,7 +274,9 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
     chunksRef.current = [];
     if (!blob.size) {
       setPhase("idle");
-      setError("Recording is empty. Try again and tick 'Share tab audio' when selecting the screen.");
+      setError(
+        "Recording is empty. Try again and make sure “Share audio” (or “Share system audio”) is ticked in the picker."
+      );
       return;
     }
 
@@ -321,7 +344,8 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
         <h3>Class recording</h3>
         {recording && (
           <span className="rec-live">
-            <i /> REC {clock(seconds)} · {mode === "audio" ? "AUDIO" : "SCREEN"} · {humanSize(sizeBytes)}
+            <i /> REC {clock(seconds)} · {mode === "audio" ? "AUDIO" : mode === "tab" ? "TAB" : "SCREEN"} ·{" "}
+            {humanSize(sizeBytes)}
           </span>
         )}
       </div>
@@ -334,29 +358,40 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
       {phase === "idle" && (
         <>
           <p className="muted small" style={{ marginTop: 0 }}>
-             Choose <b>Chrome Tab → this LMS tab</b> or <b>Entire Screen</b>, tick <b>Share tab audio</b>, then allow the
-             microphone.
-           </p>
+            {CAN_SHARE_TAB
+              ? "Press Share this tab for one-click recording, or Share screen to capture your whole desktop."
+              : "Press Share screen and pick your whole screen."}{" "}
+            Tick <b>Share audio</b>, then allow the microphone.
+          </p>
           <div className="recorder-actions">
-            <button className="btn-record" onClick={() => start("screen")}>
-              ● Start recording
+            {CAN_SHARE_TAB && (
+              <button className="btn-record" onClick={() => start("tab")}>
+                ⧉ Share this tab &amp; record
+              </button>
+            )}
+            <button className={CAN_SHARE_TAB ? "btn light small" : "btn-record"} onClick={() => start("screen")}>
+              🖥 Share screen{!CAN_SHARE_TAB && " & record"}
             </button>
             <button className="btn light small" onClick={() => start("audio")}>
-              🎙 Record audio only
+              🎙 Audio only
             </button>
           </div>
           <span className="muted small">
-            If screen sharing fails, use “Audio only” — the class will still be recorded (microphone audio only).
+            {CAN_SHARE_TAB
+              ? "Share screen is the most reliable for long classes. If the tab picker looks empty, use Share screen."
+              : BROWSER === "firefox"
+                ? "Firefox cannot capture tab audio — use Chrome or Edge for the students' voices."
+                : "If screen sharing fails, use Audio only."}
           </span>
         </>
       )}
 
       {error && <div className="alert">{error}</div>}
 
-      {!hasTabAudio && recording && mode === "screen" && (
+      {!hasTabAudio && recording && mode !== "audio" && (
         <div className="alert" style={{ marginTop: 0 }}>
-          No tab audio detected — students' voices are not being recorded. Stop and tick{" "}
-          <b>“Share tab audio”</b> when restarting.
+          No class audio detected — students' voices are not being recorded. Stop and tick{" "}
+          <b>“Share audio”</b> (or “Share system audio”) when restarting.
         </div>
       )}
 
@@ -366,7 +401,7 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
         muted
         autoPlay
         playsInline
-        style={{ display: recording && mode === "screen" ? "block" : "none" }}
+        style={{ display: recording && mode !== "audio" ? "block" : "none" }}
       />
 
       {recording && (
