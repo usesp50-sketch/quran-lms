@@ -5,16 +5,19 @@ const MAX_BYTES = 1024 * 1024 * 1024;
 
 // Chromium is the only engine that can capture a browser tab (and its audio).
 // Firefox and Safari can share a screen or window, but never a tab.
-function detectBrowser() {
-  if (typeof navigator === "undefined") return "other";
+function browserInfo() {
+  if (typeof navigator === "undefined") return { engine: "other", label: "Unknown browser" };
   const ua = navigator.userAgent || "";
-  if (/Firefox\//.test(ua)) return "firefox";
-  if (/Edg\//.test(ua) || /OPR\//.test(ua) || /Chrome\//.test(ua) || /Chromium\//.test(ua)) return "chromium";
-  if (/Safari\//.test(ua)) return "safari";
-  return "other";
+  const ver = (re) => (ua.match(re) || [])[1] || "";
+  if (/Edg\//.test(ua)) return { engine: "chromium", label: `Edge ${ver(/Edg\/(\d+)/)}` };
+  if (/OPR\//.test(ua)) return { engine: "chromium", label: `Opera ${ver(/OPR\/(\d+)/)}` };
+  if (/Firefox\//.test(ua)) return { engine: "firefox", label: `Firefox ${ver(/Firefox\/(\d+)/)}` };
+  if (/Chrome\//.test(ua)) return { engine: "chromium", label: `Chrome ${ver(/Chrome\/(\d+)/)}` };
+  if (/Safari\//.test(ua)) return { engine: "safari", label: `Safari ${ver(/Version\/(\d+)/)}` };
+  return { engine: "other", label: "Unknown browser" };
 }
 
-const BROWSER = detectBrowser();
+const { engine: BROWSER, label: BROWSER_LABEL } = browserInfo();
 const CAN_SHARE_TAB = BROWSER === "chromium";
 
 // Prefer MP4 (Chrome 126+ MediaRecorder supports it).
@@ -358,30 +361,27 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
       {phase === "idle" && (
         <>
           <p className="muted small" style={{ marginTop: 0 }}>
-            {CAN_SHARE_TAB
-              ? "Press Share this tab for one-click recording, or Share screen to capture your whole desktop."
-              : "Press Share screen and pick your whole screen."}{" "}
-            Tick <b>Share audio</b>, then allow the microphone.
+            Press <b>Share screen</b>, pick <b>Entire screen</b>, then tick <b>Share system audio</b> at the bottom of
+            the picker, and allow the microphone. This captures your voice and the students' voices.
           </p>
           <div className="recorder-actions">
+            <button className="btn-record" onClick={() => start("screen")}>
+              🖥 Share screen &amp; record
+            </button>
             {CAN_SHARE_TAB && (
-              <button className="btn-record" onClick={() => start("tab")}>
-                ⧉ Share this tab &amp; record
+              <button className="btn light small" onClick={() => start("tab")}>
+                ⧉ Share this tab
               </button>
             )}
-            <button className={CAN_SHARE_TAB ? "btn light small" : "btn-record"} onClick={() => start("screen")}>
-              🖥 Share screen{!CAN_SHARE_TAB && " & record"}
-            </button>
             <button className="btn light small" onClick={() => start("audio")}>
               🎙 Audio only
             </button>
           </div>
           <span className="muted small">
+            Detected: {BROWSER_LABEL} · tab sharing {CAN_SHARE_TAB ? "available" : "not available"}
             {CAN_SHARE_TAB
-              ? "Share screen is the most reliable for long classes. If the tab picker looks empty, use Share screen."
-              : BROWSER === "firefox"
-                ? "Firefox cannot capture tab audio — use Chrome or Edge for the students' voices."
-                : "If screen sharing fails, use Audio only."}
+              ? ". If this tab is missing from the list, take it out of a collapsed tab group or move it to the same window."
+              : ". Use Chrome or Edge to capture tab audio."}
           </span>
         </>
       )}
@@ -390,8 +390,9 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved }, ref) {
 
       {!hasTabAudio && recording && mode !== "audio" && (
         <div className="alert" style={{ marginTop: 0 }}>
-          No class audio detected — students' voices are not being recorded. Stop and tick{" "}
-          <b>“Share audio”</b> (or “Share system audio”) when restarting.
+          No class audio detected — students' voices are not being recorded. Stop now, press{" "}
+          <b>Share screen</b> again, choose <b>Entire screen</b> and tick <b>“Share system audio”</b> at the bottom of
+          the picker.
         </div>
       )}
 
