@@ -1,0 +1,24 @@
+# LMS + API (same origin, so the browser calls /api directly)
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	# recordings can be large; never buffer whole files
+	reverse_proxy app:5000 {
+		flush_interval -1
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
+
+# Self-hosted Jitsi (prosody / jicofo / jvb run behind this container)
+{$JITSI_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy host.docker.internal:8000
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
