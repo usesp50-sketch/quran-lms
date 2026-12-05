@@ -4,8 +4,11 @@ export default function Pending() {
   return (
     <div className="auth">
       <div className="auth-card center">
-        <div className="brand big">
-          Quran<span>.</span>
+        <div className="auth-brand" style={{ justifyContent: "center" }}>
+          <div className="app-logo">☾</div>
+          <div className="app-brand-name">
+            Quran<span>.</span>
+          </div>
         </div>
         <h2>Registration received</h2>
         <p className="muted">

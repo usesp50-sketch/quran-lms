@@ -25,10 +25,10 @@ import AssignmentDetail from "./pages/AssignmentDetail";
 import Exams from "./pages/Exams";
 import ExamForm from "./pages/ExamForm";
 import ExamDetail from "./pages/ExamDetail";
-import Fees from "./pages/Fees";
-import FeeForm from "./pages/FeeForm";
-import FeesGenerate from "./pages/FeesGenerate";
-import FeeDetail from "./pages/FeeDetail";
+import Students from "./pages/Students";
+import StudentProfile from "./pages/StudentProfile";
+import More from "./pages/More";
+import Profile from "./pages/Profile";
 
 function Protected() {
   const { user } = useAuth();
@@ -49,11 +49,6 @@ function ManagerOnly() {
   );
 }
 
-function FeesAllowed() {
-  const { user } = useAuth();
-  return user?.role === "teacher" ? <Navigate to="/" replace /> : <Outlet />;
-}
-
 export default function App() {
   return (
     <Routes>
@@ -65,10 +60,14 @@ export default function App() {
         <Route path="/record/:id" element={<RecordWindow />} />
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
+          <Route path="/more" element={<More />} />
+          <Route path="/profile" element={<Profile />} />
 
           <Route path="/courses" element={<Courses />} />
           <Route path="/courses/:id" element={<CourseDetail />} />
           <Route element={<ManagerOnly />}>
+            <Route path="/students" element={<Students />} />
+            <Route path="/students/:id" element={<StudentProfile />} />
             <Route path="/courses/new" element={<CourseForm />} />
             <Route path="/courses/:id/edit" element={<CourseForm />} />
             <Route path="/admin/enrollments" element={<Enrollments />} />
@@ -94,16 +93,8 @@ export default function App() {
           <Route path="/exams" element={<Exams />} />
           <Route path="/exams/:id" element={<ExamDetail />} />
 
-          <Route element={<FeesAllowed />}>
-            <Route path="/fees" element={<Fees />} />
-            <Route path="/fees/:id" element={<FeeDetail />} />
-          </Route>
-
           <Route element={<AdminOnly />}>
             <Route path="/admin/users" element={<AdminUsers />} />
-            <Route path="/fees/new" element={<FeeForm />} />
-            <Route path="/fees/generate" element={<FeesGenerate />} />
-            <Route path="/fees/:id/edit" element={<FeeForm />} />
           </Route>
         </Route>
       </Route>

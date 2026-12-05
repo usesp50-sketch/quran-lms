@@ -46,8 +46,13 @@ export default function ClassRoom() {
   const [ending, setEnding] = useState(false);
   const [theater, setTheater] = useState(false);
   const [deviceTest, setDeviceTest] = useState(null); // null | "testing" | {ok,...}
+  const [reschedule, setReschedule] = useState(null);
+  const [extendPrompt, setExtendPrompt] = useState(false);
+  const [extending, setExtending] = useState(false);
   const joinedRef = useRef(false);
   const recorderRef = useRef(null);
+  const recorderCardRef = useRef(null);
+  const extendAskedRef = useRef(false);
 
   async function load() {
     try {
@@ -61,6 +66,9 @@ export default function ClassRoom() {
       if (d.class) {
         const r = await api(`/recordings?class_id=${id}`);
         setRecordings(r.recordings || []);
+        api(`/classes/${id}/reschedule`)
+          .then((x) => setReschedule(x.request))
+          .catch(() => {});
       }
     } catch (e) {
       setError(e.message);
@@ -100,6 +108,26 @@ export default function ClassRoom() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
+  // Teacher: one minute before the end, offer "End class" or "Extend".
+  useEffect(() => {
+    const cls = data?.class;
+    if (!cls) return undefined;
+    const manager = user.role === "admin" || (user.role === "teacher" && cls.teacher_id === user.id);
+    if (!manager || ["ended", "cancelled"].includes(cls.status) || extendAskedRef.current) return undefined;
+
+    const endMs = toUtcDate(cls.scheduled_at).getTime() + cls.duration_min * 60000;
+    const tick = () => {
+      const now = Date.now();
+      if (now >= endMs - 60000 && now <= endMs + 120000) {
+        extendAskedRef.current = true;
+        setExtendPrompt(true);
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 5000);
+    return () => clearInterval(timer);
+  }, [data, user.role, user.id]);
+
   async function mark(studentId, status) {
     setBusyStudent(studentId);
     try {
@@ -136,8 +164,10 @@ export default function ClassRoom() {
   }
 
   async function endClass() {
-    if (!window.confirm("End this class? The meeting will close and students will see 'class ended'.")) return;
+    if (!window.confirm("End this class? The meeting will close and students will see 'class completed'.")) return;
     setEnding(true);
+    setExtendPrompt(false);
+    extendAskedRef.current = true;
     try {
       await api(`/classes/${c.id}/status`, { method: "PATCH", body: { status: "ended" } });
       setMeeting("left");
@@ -155,11 +185,26 @@ export default function ClassRoom() {
       await api(`/classes/${c.id}/status`, { method: "PATCH", body: { status: "live" } });
       setMeeting("loading");
       setRoomKey((k) => k + 1);
+      extendAskedRef.current = false;
       await load();
     } catch (e) {
       setError(e.message);
     } finally {
       setEnding(false);
+    }
+  }
+
+  async function extendClass(minutes) {
+    setExtending(true);
+    try {
+      await api(`/classes/${c.id}/extend`, { method: "POST", body: { minutes } });
+      setExtendPrompt(false);
+      extendAskedRef.current = false;
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setExtending(false);
     }
   }
 
@@ -195,15 +240,26 @@ export default function ClassRoom() {
       <div className="page-actions">
         <div>
           <div className="btn-row">
-            <span className={`badge ${c.status === "live" ? "st-active" : "st-pending"}`}>{c.status}</span>
+            <span className={`status-pill ${c.status === "live" ? "live" : c.status === "ended" ? "completed" : "pending"}`}>
+              {c.status === "live" ? "Live" : c.status === "ended" ? "Completed" : "Pending"}
+            </span>
             <span className="badge">{c.type === "one_on_one" ? "1-on-1" : "Batch"}</span>
           </div>
           <h2 style={{ marginTop: 8 }}>{c.title}</h2>
           <div className="muted">
             {c.course_title} · {fmt(c.scheduled_at)} · {c.duration_min} min
+            {c.duration_min > 30 ? ` (30 + ${c.duration_min - 30} extra)` : ""}
           </div>
         </div>
         <div className="btn-row">
+          {theater && isManager && (
+            <button
+              className="btn light"
+              onClick={() => recorderCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            >
+              ⏺ Recorder
+            </button>
+          )}
           {showFrame && (
             <button className="btn light" onClick={() => setTheater((t) => !t)}>
               {theater ? "⤡ Smaller view" : "⤢ Bigger view"}
@@ -256,9 +312,9 @@ export default function ClassRoom() {
             {ended ? (
               <div className="room-state">
                 <span className="room-state-icon">✓</span>
-                <h3>Class ended</h3>
+                <h3>Class completed</h3>
                 <p className="muted small">
-                  This class was ended by {c.teacher_name}. You can view the recording and attendance below.
+                  This class is complete. You can view the recording and attendance below.
                 </p>
                 <div className="btn-row">
                   {isManager && (
@@ -312,7 +368,7 @@ export default function ClassRoom() {
 
           <div className="room-side">
             {isManager && (
-              <div>
+              <div ref={recorderCardRef}>
                 <ClassRecorder
                   ref={recorderRef}
                   cls={c}
@@ -344,7 +400,10 @@ export default function ClassRoom() {
               </div>
               <div className="kv">
                 <span>Duration</span>
-                <b>{c.duration_min} min</b>
+                <b>
+                  {c.duration_min} min
+                  {c.duration_min > 30 ? ` (incl. ${c.duration_min - 30} extra)` : ""}
+                </b>
               </div>
               <div className="kv">
                 <span>Server</span>
@@ -454,6 +513,30 @@ export default function ClassRoom() {
               )}
             </div>
 
+            {reschedule && (
+              <div className="card">
+                <h3>Reschedule request</h3>
+                <p className="muted small" style={{ marginTop: 0 }}>
+                  {reschedule.status === "pending"
+                    ? "Waiting for your teacher to accept."
+                    : `Your teacher marked this request as ${reschedule.status}.`}
+                  <br />
+                  Requested time: <b>{fmt(reschedule.requested_time)}</b>
+                </p>
+                <span
+                  className={`status-pill ${
+                    reschedule.status === "accepted"
+                      ? "completed"
+                      : reschedule.status === "pending"
+                        ? "pending"
+                        : "cancelled"
+                  }`}
+                >
+                  {reschedule.status}
+                </span>
+              </div>
+            )}
+
             {user.role === "student" && (
               <div className="card">
                 <h3>Your attendance</h3>
@@ -517,6 +600,33 @@ export default function ClassRoom() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {extendPrompt && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="extend-card">
+            <h3>Class time is almost over</h3>
+            <p className="muted small">
+              The 30 minutes are nearly finished. End the class now, or give your student extra time.
+              Any extra time is recorded with the class.
+            </p>
+            <div className="btn-row">
+              <button className="danger" disabled={extending} onClick={endClass}>
+                {ending ? "Ending…" : "End class"}
+              </button>
+              <button className="light" disabled={extending} onClick={() => setExtendPrompt(false)}>
+                Not now
+              </button>
+            </div>
+            <div className="extend-grid">
+              {[5, 10, 15].map((m) => (
+                <button key={m} disabled={extending} onClick={() => extendClass(m)}>
+                  +{m} min
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}

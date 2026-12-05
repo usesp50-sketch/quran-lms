@@ -6,13 +6,87 @@ import { useAuth } from "../auth";
 const toUtcDate = (d) =>
   new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
 
-const fmt = (d) =>
-  toUtcDate(d).toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const fmtTime = (d) =>
+  toUtcDate(d).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+const fmtDay = (d) => toUtcDate(d).toLocaleDateString("en-GB", { day: "2-digit" });
+
+const fmtMonth = (d) =>
+  toUtcDate(d).toLocaleDateString("en-GB", { month: "short" }).toUpperCase();
+
+const fmtFull = (d) =>
+  toUtcDate(d).toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long" });
+
+const statusClass = (status) =>
+  status === "live" ? "live" : status === "ended" ? "completed" : status === "cancelled" ? "cancelled" : "pending";
+
+const statusLabel = (status) =>
+  status === "live" ? "Live" : status === "ended" ? "Completed" : status === "cancelled" ? "Cancelled" : "Pending";
+
+function Countdown({ start, duration = 30 }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const startMs = toUtcDate(start).getTime();
+  const endMs = startMs + duration * 60000;
+  if (now >= startMs && now <= endMs) return <b>Live now</b>;
+  if (now > endMs) return <b>Finished</b>;
+
+  const diff = Math.max(0, startMs - now);
+  const hours = Math.floor(diff / 3600000);
+  const mins = Math.floor((diff % 3600000) / 60000);
+  const secs = Math.floor((diff % 60000) / 1000);
+  if (hours > 24) {
+    const days = Math.floor(hours / 24);
+    return (
+      <b>
+        in {days} day{days > 1 ? "s" : ""}
+      </b>
+    );
+  }
+  return (
+    <b>
+      in {hours > 0 ? `${hours}h ` : ""}
+      {String(mins).padStart(2, "0")}m {String(secs).padStart(2, "0")}s
+    </b>
+  );
+}
+
+function ClassRow({ c, showTeacher }) {
+  return (
+    <div className="class-card">
+      <div className="class-date">
+        <b>{fmtDay(c.scheduled_at)}</b>
+        <small>{fmtMonth(c.scheduled_at)}</small>
+      </div>
+      <div className="class-body">
+        <div className="title">{c.title}</div>
+        <div className="meta">
+          <span>{c.course_title || "Quran class"}</span>
+          <span>·</span>
+          <span>{fmtTime(c.scheduled_at)}</span>
+          <span>·</span>
+          <span>{c.duration_min} min</span>
+          {showTeacher && c.teacher_name && (
+            <>
+              <span>·</span>
+              <span>{c.teacher_name}</span>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="class-actions">
+        <span className={`status-pill ${statusClass(c.status)}`}>{statusLabel(c.status)}</span>
+        <Link className="btn small" to={`/classes/${c.id}`}>
+          {c.status === "live" ? "Join now" : "Open"}
+        </Link>
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -26,88 +100,187 @@ export default function Dashboard() {
   }, []);
 
   if (error) return <div className="alert">{error}</div>;
-  if (!data) return <div className="card muted">Loading dashboard...</div>;
+  if (!data) return <div className="card muted">Loading your academy…</div>;
 
-  const cards =
+  const first = String(user.name || "").split(" ")[0];
+  const next = data.nextClass;
+  const streak = data.streak;
+
+  const stats =
     user.role === "admin"
       ? [
-          ["Students", data.stats.students],
-          ["Teachers", data.stats.teachers],
-          ["Courses", data.stats.courses],
-          ["Pending approvals", data.stats.pendingUsers],
+          ["Students", data.stats.students, "active learners"],
+          ["Teachers", data.stats.teachers, "on the team"],
+          ["Courses", data.stats.courses, "published"],
+          ["Live now", data.stats.activeNow, "classes running"],
+          ["Approvals", data.stats.pendingUsers, "waiting"],
         ]
       : user.role === "teacher"
+        ? [
+            ["My students", data.stats.myStudents, "assigned to you"],
+            ["My courses", data.stats.myCourses, "active"],
+            ["Requests", data.stats.pendingReschedules, "reschedule"],
+            ["Completed", data.stats.completedToday, "classes today"],
+          ]
+        : [
+            ["My courses", data.stats.myCourses, "enrolled"],
+            ["Homework", data.stats.pendingAssignments, "pending"],
+            ["Classes done", data.stats.completedClasses, "so far"],
+            [
+              "Attendance",
+              data.stats.attendanceRate === null ? "—" : `${data.stats.attendanceRate}%`,
+              "overall",
+            ],
+          ];
+
+  const quick =
+    user.role === "admin"
       ? [
-          ["My courses", data.stats.myCourses],
-          ["My students", data.stats.myStudents],
-          ["Today's classes", data.stats.todayClasses],
+          ["/admin/users", "👥", "Users", "Approve and manage accounts"],
+          ["/students", "🧑‍🎓", "Students", "Every student profile"],
+          ["/admin/enrollments", "🗂️", "Enrollments", "Course requests"],
+          ["/courses", "📚", "Courses", "Curriculum"],
         ]
-      : [
-          ["My courses", data.stats.myCourses],
-          ["Pending assignments", data.stats.pendingAssignments],
-          ["Today's classes", data.stats.todayClasses],
-        ];
+      : user.role === "teacher"
+        ? [
+            ["/students", "🧑‍🎓", "My students", "Profiles and progress"],
+            ["/classes/new", "➕", "Schedule class", "30-minute slot"],
+            ["/admin/enrollments", "🗂️", "Enrollments", "Approve requests"],
+            ["/recordings", "🎬", "Recordings", "Saved classes"],
+          ]
+        : [
+            ["/classes", "🎥", "Classes", "Join your next class"],
+            ["/assignments", "🎙️", "Tilawat", "Record recitation"],
+            ["/quizzes", "📝", "Quizzes", "Practice and score"],
+            ["/recordings", "🎬", "Recordings", "Watch again"],
+          ];
 
   return (
-    <>
-      <div className={`grid cols-${cards.length}`}>
-        {cards.map(([label, value]) => (
-          <div className="card stat-card" key={label}>
-            <div className="muted">{label}</div>
-            <div className="stat">{value}</div>
+    <div style={{ display: "grid", gap: 18 }}>
+      <section className="hero">
+        <div className="hero-copy">
+          <div className="hero-eyebrow">
+            {user.role === "admin" ? "Academy control" : user.role === "teacher" ? "Teaching desk" : "Your learning"}
+          </div>
+          <h2>{user.role === "admin" ? "Everything at a glance" : `${first}, ready for today?`}</h2>
+          <p>
+            {next
+              ? `Your next class is ${next.title} at ${fmtTime(next.scheduled_at)}.`
+              : user.role === "teacher"
+                ? "No class in the next 24 hours. Schedule one or review your students."
+                : "No class in the next 24 hours. Keep your streak going with homework and tilawat."}
+          </p>
+          <div className="hero-actions">
+            {next ? (
+              <Link className="btn on-dark" to={`/classes/${next.id}`}>
+                {next.status === "live" ? "Join live class" : "Open next class"}
+              </Link>
+            ) : (
+              <Link className="btn on-dark" to={user.role === "student" ? "/classes" : "/classes/new"}>
+                {user.role === "student" ? "Browse classes" : "Schedule a class"}
+              </Link>
+            )}
+            <Link
+              className="btn ghost-dark"
+              to={user.role === "student" ? "/assignments" : "/students"}
+            >
+              {user.role === "student" ? "Record tilawat" : "Open students"}
+            </Link>
+          </div>
+        </div>
+
+        <div className="hero-side">
+          {next ? (
+            <>
+              <small>Next class</small>
+              <b>{fmtTime(next.scheduled_at)}</b>
+              <div className="sub">
+                <Countdown start={next.scheduled_at} duration={next.duration_min} />
+              </div>
+              <div className="sub" style={{ marginTop: 6 }}>
+                {fmtFull(next.scheduled_at)}
+              </div>
+            </>
+          ) : (
+            <>
+              <small>Today</small>
+              <b>All clear</b>
+              <div className="sub">No class scheduled in the next 24 hours.</div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {streak && (
+        <section className="section-card streak-card">
+          <div className="streak-flame">🔥</div>
+          <div className="streak-info">
+            <b>{streak.current} day streak</b>
+            <div className="muted small">
+              {streak.todayPending
+                ? "Today is still pending — finish a class to keep the streak."
+                : "Today is complete. Well done."}
+            </div>
+          </div>
+          <div className="streak-days">
+            {streak.days.map((d) => (
+              <div
+                key={d.date}
+                className={`streak-day${d.done ? " done" : ""}${d.today ? " today" : ""}`}
+              >
+                <div className="dot">{d.done ? "✓" : "·"}</div>
+                <small>{d.today ? "Today" : d.weekday}</small>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div className="stat-row">
+        {stats.map(([label, value, hint], i) => (
+          <div className={`stat-tile${i === 0 ? " accent" : ""}`} key={label}>
+            <span className="k">{label}</span>
+            <b>{value}</b>
+            <span className="hint">{hint}</span>
           </div>
         ))}
       </div>
 
-      {data.upcoming && (
-        <div className="section">
-          <div className="section-head">
-            <h2>Upcoming classes</h2>
-            <Link className="btn light small" to="/classes">
-              View all
-            </Link>
-          </div>
-          {data.upcoming.length === 0 ? (
-            <div className="card muted">No upcoming classes.</div>
-          ) : (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Class</th>
-                    <th>Course</th>
-                    {user.role !== "teacher" && <th>Teacher</th>}
-                    <th>Time</th>
-                    <th>Type</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.upcoming.map((c) => (
-                    <tr key={c.id}>
-                      <td>
-                        <b>{c.title}</b>
-                        <div className="muted small">Room: {c.room_name}</div>
-                      </td>
-                      <td>{c.course_title || "—"}</td>
-                      {user.role !== "teacher" && <td>{c.teacher_name || "—"}</td>}
-                      <td>{fmt(c.scheduled_at)}</td>
-                      <td>
-                        <span className="badge">{c.type === "one_on_one" ? "1-on-1" : "Batch"}</span>
-                      </td>
-                      <td>
-                        <Link className="btn small" to={`/classes/${c.id}`}>
-                          Join
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+      <section className="section-card">
+        <div className="section-head">
+          <h3>Next 24 hours</h3>
+          <Link className="section-link" to="/classes">
+            All classes →
+          </Link>
         </div>
-      )}
-    </>
+        {data.upcoming?.length ? (
+          <div className="class-list">
+            {data.upcoming.map((c) => (
+              <ClassRow key={c.id} c={c} showTeacher={user.role !== "teacher"} />
+            ))}
+          </div>
+        ) : (
+          <div className="empty">
+            <span className="big">🌙</span>
+            No classes in the next 24 hours.
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="section-head">
+          <h3>Quick actions</h3>
+        </div>
+        <div className="more-grid">
+          {quick.map(([to, icon, title, sub]) => (
+            <Link className="more-tile" to={to} key={to}>
+              <span className="ico">{icon}</span>
+              <b>{title}</b>
+              <small>{sub}</small>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }

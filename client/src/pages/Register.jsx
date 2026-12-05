@@ -33,8 +33,16 @@ export default function Register() {
   return (
     <div className="auth">
       <div className="auth-card">
-        <div className="brand big">
-          Quran<span>.</span>
+        <div className="auth-brand">
+          <div className="app-logo">☾</div>
+          <div>
+            <div className="app-brand-name">
+              Quran<span>.</span>
+            </div>
+            <div className="app-brand-sub" style={{ color: "#7c8f87" }}>
+              Academy App
+            </div>
+          </div>
         </div>
         <h2>Create account</h2>
         <p className="muted">Login access after admin approval</p>

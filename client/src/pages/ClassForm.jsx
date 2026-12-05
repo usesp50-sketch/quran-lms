@@ -24,7 +24,6 @@ export default function ClassForm() {
     title: "",
     type: "batch",
     scheduled_at: "",
-    duration_min: 40,
     status: "scheduled",
   });
   const [error, setError] = useState("");
@@ -47,7 +46,6 @@ export default function ClassForm() {
             title: c.title,
             type: c.type,
             scheduled_at: toLocalInput(c.scheduled_at),
-            duration_min: c.duration_min,
             status: c.status,
           });
         })
@@ -69,7 +67,6 @@ export default function ClassForm() {
         scheduled_at: form.scheduled_at
           ? new Date(form.scheduled_at).toISOString().slice(0, 19).replace("T", " ")
           : form.scheduled_at,
-        duration_min: Number(form.duration_min),
         status: form.status,
       };
       if (editing) {
@@ -125,23 +122,18 @@ export default function ClassForm() {
         <label>Date &amp; time</label>
         <input type="datetime-local" value={form.scheduled_at} onChange={update("scheduled_at")} required />
 
-        <label>Duration (minutes)</label>
-        <input
-          type="number"
-          min={10}
-          max={240}
-          value={form.duration_min}
-          onChange={update("duration_min")}
-          required
-        />
+        <div className="alert info" style={{ marginTop: 10 }}>
+          <b>Every class is 30 minutes.</b> Students are notified by message and ring at the start time.
+          The teacher can add 5, 10 or 15 minutes from the class screen.
+        </div>
 
         {editing && (
           <>
             <label>Status</label>
             <select value={form.status} onChange={update("status")}>
-              <option value="scheduled">Scheduled</option>
+              <option value="scheduled">Pending</option>
               <option value="live">Live</option>
-              <option value="ended">Ended</option>
+              <option value="ended">Completed</option>
               <option value="cancelled">Cancelled</option>
             </select>
           </>
