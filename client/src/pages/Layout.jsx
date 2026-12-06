@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { api } from "../api";
 import ClassAlarm from "../components/ClassAlarm";
+import Icon from "../components/Icon";
 
 const initials = (name = "") =>
   name
@@ -30,6 +31,7 @@ const PAGE_TITLES = [
   [/^\/exams/, "Exams"],
   [/^\/admin\/users$/, "Users"],
   [/^\/admin\/enrollments$/, "Enrollments"],
+  [/^\/messages$/, "Messages"],
   [/^\/more$/, "More"],
   [/^\/profile$/, "Profile"],
 ];
@@ -44,12 +46,32 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [pendingReschedules, setPendingReschedules] = useState(0);
+  const [chatUnread, setChatUnread] = useState(0);
 
   useEffect(() => {
     if (user?.role !== "teacher" && user?.role !== "admin") return;
     api("/classes/reschedule/requests")
       .then((d) => setPendingReschedules((d.requests || []).length))
       .catch(() => {});
+  }, [user?.role, location.pathname]);
+
+  useEffect(() => {
+    if (user?.role !== "teacher" && user?.role !== "student") return undefined;
+    let cancelled = false;
+    const load = () =>
+      api("/chat/conversations")
+        .then((d) => {
+          if (cancelled) return;
+          const unread = (d.conversations || []).reduce((sum, c) => sum + Number(c.unread || 0), 0);
+          setChatUnread(unread);
+        })
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [user?.role, location.pathname]);
 
   function handleLogout() {
@@ -61,47 +83,48 @@ export default function Layout() {
   const isAdmin = user?.role === "admin";
 
   const mainNav = [
-    { to: "/", icon: "🏠", label: "Home", end: true },
-    { to: "/classes", icon: "🎥", label: "Classes", badge: isTeacher ? pendingReschedules : 0 },
-    ...(!isAdmin ? [] : [{ to: "/students", icon: "🧑‍🎓", label: "Students" }]),
-    ...(isTeacher ? [{ to: "/students", icon: "🧑‍🎓", label: "My students" }] : []),
-    { to: "/courses", icon: "📚", label: "Courses" },
-    { to: "/recordings", icon: "🎬", label: "Recordings" },
+    { to: "/", icon: "home", label: "Home", end: true },
+    { to: "/classes", icon: "video", label: "Classes", badge: isTeacher ? pendingReschedules : 0 },
+    ...(isAdmin ? [] : [{ to: "/messages", icon: "chat", label: "Messages", badge: chatUnread }]),
+    ...(isAdmin ? [{ to: "/students", icon: "users", label: "Students" }] : []),
+    ...(isTeacher ? [{ to: "/students", icon: "users", label: "My students" }] : []),
+    { to: "/courses", icon: "book", label: "Courses" },
+    { to: "/recordings", icon: "playSquare", label: "Recordings" },
   ];
 
   const learnNav = [
-    { to: "/quizzes", icon: "📝", label: "Quizzes" },
-    { to: "/assignments", icon: "🎙️", label: "Tilawat" },
-    { to: "/exams", icon: "📊", label: "Exams" },
+    { to: "/quizzes", icon: "chart", label: "Quizzes" },
+    { to: "/assignments", icon: "mic", label: "Tilawat" },
+    { to: "/exams", icon: "chart", label: "Exams" },
   ];
 
   const manageNav = [
-    ...(isTeacher || isAdmin ? [{ to: "/admin/enrollments", icon: "🗂️", label: "Enrollments" }] : []),
-    ...(isAdmin ? [{ to: "/admin/users", icon: "👥", label: "Users" }] : []),
+    ...(isTeacher || isAdmin ? [{ to: "/admin/enrollments", icon: "folder", label: "Enrollments" }] : []),
+    ...(isAdmin ? [{ to: "/admin/users", icon: "sliders", label: "Users" }] : []),
   ];
 
   const bottomNav = isTeacher
     ? [
-        { to: "/", icon: "🏠", label: "Home", end: true },
-        { to: "/classes", icon: "🎥", label: "Classes" },
-        { to: "/students", icon: "🧑‍🎓", label: "Students" },
-        { to: "/recordings", icon: "🎬", label: "Recordings" },
-        { to: "/more", icon: "⋯", label: "More" },
+        { to: "/", icon: "home", label: "Home", end: true },
+        { to: "/classes", icon: "video", label: "Classes" },
+        { to: "/students", icon: "users", label: "Students" },
+        { to: "/messages", icon: "chat", label: "Messages", badge: chatUnread },
+        { to: "/more", icon: "ellipsis", label: "More" },
       ]
     : isAdmin
       ? [
-          { to: "/", icon: "🏠", label: "Home", end: true },
-          { to: "/classes", icon: "🎥", label: "Classes" },
-          { to: "/students", icon: "🧑‍🎓", label: "Students" },
-          { to: "/admin/users", icon: "👥", label: "Users" },
-          { to: "/more", icon: "⋯", label: "More" },
+          { to: "/", icon: "home", label: "Home", end: true },
+          { to: "/classes", icon: "video", label: "Classes" },
+          { to: "/students", icon: "users", label: "Students" },
+          { to: "/admin/users", icon: "sliders", label: "Users" },
+          { to: "/more", icon: "ellipsis", label: "More" },
         ]
       : [
-          { to: "/", icon: "🏠", label: "Home", end: true },
-          { to: "/classes", icon: "🎥", label: "Classes" },
-          { to: "/courses", icon: "📚", label: "Courses" },
-          { to: "/recordings", icon: "🎬", label: "Recordings" },
-          { to: "/more", icon: "⋯", label: "More" },
+          { to: "/", icon: "home", label: "Home", end: true },
+          { to: "/classes", icon: "video", label: "Classes" },
+          { to: "/messages", icon: "chat", label: "Messages", badge: chatUnread },
+          { to: "/recordings", icon: "playSquare", label: "Recordings" },
+          { to: "/more", icon: "ellipsis", label: "More" },
         ];
 
   const title =
@@ -111,7 +134,9 @@ export default function Layout() {
     <div className="app-shell">
       <aside className="app-side">
         <div className="app-brand">
-          <div className="app-logo">☾</div>
+          <div className="app-logo">
+            <Icon name="moon" size={22} strokeWidth={1.6} />
+          </div>
           <div>
             <div className="app-brand-name">
               Quran<span>.</span>
@@ -123,7 +148,9 @@ export default function Layout() {
         <nav className="app-nav">
           {mainNav.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end}>
-              <span className="ico">{item.icon}</span>
+              <span className="ico">
+                <Icon name={item.icon} size={18} />
+              </span>
               {item.label}
               {item.badge > 0 && <span className="nav-badge">{item.badge}</span>}
             </NavLink>
@@ -132,7 +159,9 @@ export default function Layout() {
           <div className="nav-label">Learning</div>
           {learnNav.map((item) => (
             <NavLink key={item.to} to={item.to}>
-              <span className="ico">{item.icon}</span>
+              <span className="ico">
+                <Icon name={item.icon} size={18} />
+              </span>
               {item.label}
             </NavLink>
           ))}
@@ -140,7 +169,9 @@ export default function Layout() {
           {manageNav.length > 0 && <div className="nav-label">Manage</div>}
           {manageNav.map((item) => (
             <NavLink key={item.to} to={item.to}>
-              <span className="ico">{item.icon}</span>
+              <span className="ico">
+                <Icon name={item.icon} size={18} />
+              </span>
               {item.label}
             </NavLink>
           ))}
@@ -178,8 +209,11 @@ export default function Layout() {
       <nav className="bottom-nav">
         {bottomNav.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end}>
-            <span className="ico">{item.icon}</span>
+            <span className="ico">
+              <Icon name={item.icon} size={20} />
+            </span>
             {item.label}
+            {item.badge > 0 && <span className="bottom-badge">{item.badge}</span>}
           </NavLink>
         ))}
       </nav>

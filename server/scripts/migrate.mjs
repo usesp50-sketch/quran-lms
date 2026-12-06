@@ -4,7 +4,8 @@ import path from "node:path";
 import mysql from "mysql2/promise";
 import { dbConfig } from "../src/db.js";
 
-const file = path.join(import.meta.dirname, "..", "sql", "migrations", "phase1.sql");
+const name = process.argv[2] || "phase1.sql";
+const file = path.join(import.meta.dirname, "..", "sql", "migrations", name.endsWith(".sql") ? name : `${name}.sql`);
 const sql = fs.readFileSync(file, "utf8");
 
 const conn = await mysql.createConnection({

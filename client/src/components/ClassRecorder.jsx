@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { uploadRecording } from "../api";
+import Icon from "./Icon";
 
 const MAX_BYTES = 1024 * 1024 * 1024;
 
@@ -351,14 +352,17 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
           </p>
           <div className="recorder-actions">
             <button className="btn-record" onClick={() => start("screen")}>
-              🖥 Share screen &amp; record
+              <Icon name="monitor" size={16} style={{ verticalAlign: "-3px", marginRight: 6 }} />
+              Share screen &amp; record
             </button>
             <button className="btn light small" onClick={() => start("audio")}>
-              🎙 Audio only
+              <Icon name="mic" size={14} style={{ verticalAlign: "-2px", marginRight: 5 }} />
+              Audio only
             </button>
             {!standalone && (
               <a className="btn light small" href={`/record/${cls.id}`} target="_blank" rel="noreferrer">
-                ⧉ Record in a new tab
+                <Icon name="external" size={13} style={{ verticalAlign: "-2px", marginRight: 5 }} />
+                Record in a new tab
               </a>
             )}
           </div>
@@ -392,7 +396,8 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
       {recording && (
         <div className="recorder-actions">
           <button className="danger" onClick={stop}>
-            ⏹ Stop &amp; save
+            <Icon name="square" size={11} style={{ verticalAlign: "0", marginRight: 5 }} />
+            Stop &amp; save
           </button>
           <span className="muted small">
             You can also stop from the browser's “Stop sharing” bar — the recording saves automatically.

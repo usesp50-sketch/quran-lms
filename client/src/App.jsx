@@ -27,6 +27,7 @@ import ExamForm from "./pages/ExamForm";
 import ExamDetail from "./pages/ExamDetail";
 import Students from "./pages/Students";
 import StudentProfile from "./pages/StudentProfile";
+import Messages from "./pages/Messages";
 import More from "./pages/More";
 import Profile from "./pages/Profile";
 
@@ -49,6 +50,15 @@ function ManagerOnly() {
   );
 }
 
+function ChatOnly() {
+  const { user } = useAuth();
+  return user?.role === "teacher" || user?.role === "student" ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/" replace />
+  );
+}
+
 export default function App() {
   return (
     <Routes>
@@ -62,6 +72,9 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="/more" element={<More />} />
           <Route path="/profile" element={<Profile />} />
+          <Route element={<ChatOnly />}>
+            <Route path="/messages" element={<Messages />} />
+          </Route>
 
           <Route path="/courses" element={<Courses />} />
           <Route path="/courses/:id" element={<CourseDetail />} />

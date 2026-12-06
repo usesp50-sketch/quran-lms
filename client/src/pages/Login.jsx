@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
+import Icon from "../components/Icon";
 
 export default function Login() {
   const { login } = useAuth();
@@ -28,7 +29,9 @@ export default function Login() {
     <div className="auth">
       <div className="auth-card">
         <div className="auth-brand">
-          <div className="app-logo">☾</div>
+          <div className="app-logo">
+            <Icon name="moon" size={22} strokeWidth={1.6} />
+          </div>
           <div>
             <div className="app-brand-name">
               Quran<span>.</span>

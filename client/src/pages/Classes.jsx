@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import Icon from "../components/Icon";
 
 const toUtcDate = (d) =>
   new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
@@ -280,7 +281,9 @@ export default function Classes() {
         <div className="card muted">Loading classes…</div>
       ) : rows.length === 0 ? (
         <div className="section-card empty">
-          <span className="big">📅</span>
+          <span className="empty-ic">
+            <Icon name="calendar" size={34} />
+          </span>
           {tab === "done" ? "No completed classes yet." : "No classes here yet."}
           {canManage && (
             <div style={{ marginTop: 14 }}>

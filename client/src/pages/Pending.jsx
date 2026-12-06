@@ -1,11 +1,14 @@
 import { Link } from "react-router-dom";
+import Icon from "../components/Icon";
 
 export default function Pending() {
   return (
     <div className="auth">
       <div className="auth-card center">
         <div className="auth-brand" style={{ justifyContent: "center" }}>
-          <div className="app-logo">☾</div>
+          <div className="app-logo">
+            <Icon name="moon" size={22} strokeWidth={1.6} />
+          </div>
           <div className="app-brand-name">
             Quran<span>.</span>
           </div>

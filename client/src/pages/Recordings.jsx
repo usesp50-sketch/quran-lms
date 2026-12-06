@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, getToken } from "../api";
 import { useAuth } from "../auth";
+import Icon from "../components/Icon";
 
 const fmtSize = (bytes) => {
   const b = Number(bytes || 0);
@@ -65,7 +66,7 @@ export default function Recordings() {
           <b>Two ways to add a recording:</b>
           <ul>
             <li>
-              <b>Record in a live class</b> — click the red ● button next to the mic/camera in class (or the
+              <b>Record in a live class</b> — click the record button in the class toolbar (or the
               side panel's “Start recording”). The full class appears here as <b>MP4</b> and can be downloaded.
             </li>
             <li>
@@ -110,13 +111,13 @@ export default function Recordings() {
                         playsInline
                       />
                       <span className="rec-play rec-play-overlay">
-                        <span>▶</span>
+                        <Icon name="play" size={34} />
                         <small>{r.file_ext ? r.file_ext.toUpperCase() : "MP4"}</small>
                       </span>
                     </>
                   ) : (
                     <span className="rec-play">
-                      <span>▶</span>
+                      <Icon name="play" size={30} />
                       <small>{r.source === "upload" ? "Recorded audio" : "No preview"}</small>
                     </span>
                   )}
@@ -158,7 +159,8 @@ export default function Recordings() {
                         download
                         title={`Download ${r.file_ext ? r.file_ext.toUpperCase() : "video"}`}
                       >
-                        ↓ Download
+                        <Icon name="download" size={13} style={{ verticalAlign: "-2px", marginRight: 5 }} />
+                        Download
                       </a>
                     )}
                     {canManage && (

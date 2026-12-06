@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, getToken } from "../api";
 import { useAuth } from "../auth";
 import ClassRecorder from "../components/ClassRecorder";
+import Icon from "../components/Icon";
 import JitsiRoom from "../components/JitsiRoom";
 
 const toUtcDate = (d) =>
@@ -257,12 +258,23 @@ export default function ClassRoom() {
               className="btn light"
               onClick={() => recorderCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
             >
-              ⏺ Recorder
+              <Icon name="circle" size={11} style={{ verticalAlign: "0", marginRight: 4 }} />
+              Recorder
             </button>
           )}
           {showFrame && (
             <button className="btn light" onClick={() => setTheater((t) => !t)}>
-              {theater ? "⤡ Smaller view" : "⤢ Bigger view"}
+              {theater ? (
+                <>
+                  <Icon name="minimize" size={15} style={{ verticalAlign: "-2px", marginRight: 5 }} />
+                  Smaller view
+                </>
+              ) : (
+                <>
+                  <Icon name="maximize" size={15} style={{ verticalAlign: "-2px", marginRight: 5 }} />
+                  Bigger view
+                </>
+              )}
             </button>
           )}
           {showFrame && (
@@ -280,7 +292,12 @@ export default function ClassRoom() {
           </Link>
           {isManager && showFrame && (
             <button className="danger" disabled={ending} onClick={endClass}>
-              {ending ? "Ending..." : "⏹ End class"}
+              {ending ? "Ending..." : (
+                <>
+                  <Icon name="square" size={11} style={{ verticalAlign: "0", marginRight: 5 }} />
+                  End class
+                </>
+              )}
             </button>
           )}
           {isManager && (
@@ -311,7 +328,9 @@ export default function ClassRoom() {
           <div className="room-frame">
             {ended ? (
               <div className="room-state">
-                <span className="room-state-icon">✓</span>
+                <span className="room-state-icon">
+                  <Icon name="checkCircle" size={28} strokeWidth={1.6} />
+                </span>
                 <h3>Class completed</h3>
                 <p className="muted small">
                   This class is complete. You can view the recording and attendance below.
@@ -337,7 +356,9 @@ export default function ClassRoom() {
               </div>
             ) : meeting === "left" ? (
               <div className="room-state">
-                <span className="room-state-icon">⎋</span>
+                <span className="room-state-icon">
+                  <Icon name="logout" size={26} strokeWidth={1.6} />
+                </span>
                 <h3>You left the meeting</h3>
                 <p className="muted small">
                   You left the call. Join again — the class is still running.
@@ -424,7 +445,7 @@ export default function ClassRoom() {
                 <div className={`alert ${deviceTest.ok ? "okbox" : ""}`} style={{ marginTop: 0 }}>
                   {deviceTest.ok ? (
                     <>
-                      <b>Mic and camera ready ✅</b>
+                      <b>Mic and camera ready</b>
                       <div className="muted small">
                         {deviceTest.audio} mic · {deviceTest.video} camera
                         {deviceTest.names?.length ? ` — ${deviceTest.names.join(", ")}` : ""}
@@ -482,7 +503,7 @@ export default function ClassRoom() {
                           <img src={`https://img.youtube.com/vi/${r.youtube_id}/mqdefault.jpg`} alt="" loading="lazy" />
                         ) : (
                           <span className="rec-mini-ph">
-                            <span>▶</span>
+                            <Icon name="play" size={15} />
                           </span>
                         )}
                       </a>
@@ -504,7 +525,7 @@ export default function ClassRoom() {
                           download
                           title="Download MP4"
                         >
-                          ↓
+                          <Icon name="download" size={14} />
                         </a>
                       )}
                     </div>

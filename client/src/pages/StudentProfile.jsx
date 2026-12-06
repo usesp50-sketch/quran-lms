@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
+import Icon from "../components/Icon";
 
 const toUtcDate = (d) =>
   new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
@@ -53,7 +54,8 @@ export default function StudentProfile() {
     <>
       <div className="page-head">
         <Link className="btn light small" to="/students">
-          ← All students
+          <Icon name="arrowLeft" size={14} style={{ verticalAlign: "-2px", marginRight: 5 }} />
+          All students
         </Link>
       </div>
 
@@ -67,7 +69,10 @@ export default function StudentProfile() {
               {student.phone ? ` · ${student.phone}` : ""}
             </div>
             <div className="detail-meta">
-              <span className="pill green">🔥 {streak.current} day streak</span>
+              <span className="pill green">
+                <Icon name="flame" size={12} style={{ verticalAlign: "-2px", marginRight: 4 }} />
+                {streak.current} day streak
+              </span>
               <span className="pill">Best: {streak.best} days</span>
               <span className="pill">Joined {fmtDate(student.created_at)}</span>
               <span className="pill">{student.status}</span>

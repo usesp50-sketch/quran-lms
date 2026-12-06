@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import Icon from "../components/Icon";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -34,7 +35,9 @@ export default function Register() {
     <div className="auth">
       <div className="auth-card">
         <div className="auth-brand">
-          <div className="app-logo">☾</div>
+          <div className="app-logo">
+            <Icon name="moon" size={22} strokeWidth={1.6} />
+          </div>
           <div>
             <div className="app-brand-name">
               Quran<span>.</span>

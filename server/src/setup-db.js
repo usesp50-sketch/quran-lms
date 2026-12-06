@@ -19,6 +19,7 @@ const conn = await mysql.createConnection({
   user: dbConfig.user,
   password: dbConfig.password,
   ssl: dbConfig.ssl,
+  timezone: "Z",
   multipleStatements: true,
 });
 
@@ -150,7 +151,7 @@ if (seedDemo) {
 
     await conn.query(
       `INSERT INTO classes (course_id, teacher_id, title, type, scheduled_at, duration_min, room_name)
-       VALUES (?, ?, ?, 'batch', DATE_ADD(NOW(), INTERVAL 1 DAY), 40, ?)`,
+       VALUES (?, ?, ?, 'batch', DATE_ADD(NOW(), INTERVAL 1 DAY), 30, ?)`,
       [courseId, teacherId, "Nazira — Demo Class", "demo-nazira-1"]
     );
 
@@ -168,7 +169,7 @@ if (seedDemo) {
       if (!cls.length) {
         await conn.query(
           `INSERT INTO classes (course_id, teacher_id, title, type, scheduled_at, duration_min, room_name)
-           VALUES (?, ?, ?, 'batch', DATE_ADD(NOW(), INTERVAL 1 DAY), 40, ?)`,
+           VALUES (?, ?, ?, 'batch', DATE_ADD(NOW(), INTERVAL 1 DAY), 30, ?)`,
           [demoCourse[0].id, teacherId, "Nazira — Demo Class", "demo-nazira-1"]
         );
         console.log("Demo class restored.");

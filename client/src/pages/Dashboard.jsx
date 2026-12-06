@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import Icon from "../components/Icon";
 
 const toUtcDate = (d) =>
   new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
@@ -136,23 +137,23 @@ export default function Dashboard() {
   const quick =
     user.role === "admin"
       ? [
-          ["/admin/users", "👥", "Users", "Approve and manage accounts"],
-          ["/students", "🧑‍🎓", "Students", "Every student profile"],
-          ["/admin/enrollments", "🗂️", "Enrollments", "Course requests"],
-          ["/courses", "📚", "Courses", "Curriculum"],
+          ["/admin/users", "sliders", "Users", "Approve and manage accounts"],
+          ["/students", "users", "Students", "Every student profile"],
+          ["/admin/enrollments", "folder", "Enrollments", "Course requests"],
+          ["/courses", "book", "Courses", "Curriculum"],
         ]
       : user.role === "teacher"
         ? [
-            ["/students", "🧑‍🎓", "My students", "Profiles and progress"],
-            ["/classes/new", "➕", "Schedule class", "30-minute slot"],
-            ["/admin/enrollments", "🗂️", "Enrollments", "Approve requests"],
-            ["/recordings", "🎬", "Recordings", "Saved classes"],
+            ["/students", "users", "My students", "Profiles and progress"],
+            ["/classes/new", "plus", "Schedule class", "30-minute slot"],
+            ["/admin/enrollments", "folder", "Enrollments", "Approve requests"],
+            ["/recordings", "playSquare", "Recordings", "Saved classes"],
           ]
         : [
-            ["/classes", "🎥", "Classes", "Join your next class"],
-            ["/assignments", "🎙️", "Tilawat", "Record recitation"],
-            ["/quizzes", "📝", "Quizzes", "Practice and score"],
-            ["/recordings", "🎬", "Recordings", "Watch again"],
+            ["/classes", "video", "Classes", "Join your next class"],
+            ["/assignments", "mic", "Tilawat", "Record recitation"],
+            ["/quizzes", "chart", "Quizzes", "Practice and score"],
+            ["/recordings", "playSquare", "Recordings", "Watch again"],
           ];
 
   return (
@@ -213,7 +214,9 @@ export default function Dashboard() {
 
       {streak && (
         <section className="section-card streak-card">
-          <div className="streak-flame">🔥</div>
+          <div className="streak-flame">
+            <Icon name="checkCircle" size={24} strokeWidth={1.7} />
+          </div>
           <div className="streak-info">
             <b>{streak.current} day streak</b>
             <div className="muted small">
@@ -228,7 +231,9 @@ export default function Dashboard() {
                 key={d.date}
                 className={`streak-day${d.done ? " done" : ""}${d.today ? " today" : ""}`}
               >
-                <div className="dot">{d.done ? "✓" : "·"}</div>
+                <div className="dot">
+                  {d.done ? <Icon name="check" size={14} strokeWidth={2.6} /> : null}
+                </div>
                 <small>{d.today ? "Today" : d.weekday}</small>
               </div>
             ))}
@@ -261,7 +266,9 @@ export default function Dashboard() {
           </div>
         ) : (
           <div className="empty">
-            <span className="big">🌙</span>
+            <span className="empty-ic">
+              <Icon name="moon" size={34} />
+            </span>
             No classes in the next 24 hours.
           </div>
         )}
@@ -274,7 +281,9 @@ export default function Dashboard() {
         <div className="more-grid">
           {quick.map(([to, icon, title, sub]) => (
             <Link className="more-tile" to={to} key={to}>
-              <span className="ico">{icon}</span>
+              <span className="ico">
+                <Icon name={icon} size={20} />
+              </span>
               <b>{title}</b>
               <small>{sub}</small>
             </Link>

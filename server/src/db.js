@@ -24,6 +24,10 @@ export const dbConfig = process.env.DATABASE_URL
       ssl: process.env.DB_SSL === "1" ? {} : undefined,
     };
 
+// The app stores and compares timestamps in UTC. Without this, mysql2 treats
+// DATETIME values as local time and shifts every class by the server's offset.
+dbConfig.timezone = "Z";
+
 export const pool = mysql.createPool({
   ...dbConfig,
   waitForConnections: true,

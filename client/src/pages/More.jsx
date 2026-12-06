@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
+import Icon from "../components/Icon";
 
 const initials = (name = "") =>
   name
@@ -17,20 +18,20 @@ export default function More() {
     {
       title: "Learning",
       items: [
-        ["/courses", "📚", "Courses", "Lessons and curriculum"],
-        ["/recordings", "🎬", "Recordings", "Watch past classes"],
-        ["/quizzes", "📝", "Quizzes", "Practice and score"],
-        ["/assignments", "🎙️", "Tilawat", "Recitation homework"],
-        ["/exams", "📊", "Exams", "Results and grades"],
+        ["/courses", "book", "Courses", "Lessons and curriculum"],
+        ["/recordings", "playSquare", "Recordings", "Watch past classes"],
+        ["/quizzes", "chart", "Quizzes", "Practice and score"],
+        ["/assignments", "mic", "Tilawat", "Recitation homework"],
+        ["/exams", "chart", "Exams", "Results and grades"],
       ],
     },
     {
       title: "Academy",
       items: [
-        ["/classes", "🎥", "Classes", "Your 30-minute classes"],
-        ...(user.role === "student" ? [] : [["/students", "🧑‍🎓", "Students", "Profiles and progress"]]),
-        ...(user.role === "student" ? [] : [["/admin/enrollments", "🗂️", "Enrollments", "Course requests"]]),
-        ...(user.role === "admin" ? [["/admin/users", "👥", "Users", "Approvals and roles"]] : []),
+        ["/classes", "video", "Classes", "Your 30-minute classes"],
+        ...(user.role === "student" ? [] : [["/students", "users", "Students", "Profiles and progress"]]),
+        ...(user.role === "student" ? [] : [["/admin/enrollments", "folder", "Enrollments", "Course requests"]]),
+        ...(user.role === "admin" ? [["/admin/users", "sliders", "Users", "Approvals and roles"]] : []),
       ],
     },
   ];
@@ -61,7 +62,9 @@ export default function More() {
             <div className="more-grid">
               {group.items.map(([to, icon, title, sub]) => (
                 <Link className="more-tile" to={to} key={to}>
-                  <span className="ico">{icon}</span>
+                  <span className="ico">
+                    <Icon name={icon} size={20} />
+                  </span>
                   <b>{title}</b>
                   <small>{sub}</small>
                 </Link>
@@ -86,6 +89,7 @@ export default function More() {
               <small>Sign out on this device</small>
             </div>
             <button className="small danger" onClick={handleLogout}>
+              <Icon name="logout" size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />
               Logout
             </button>
           </div>

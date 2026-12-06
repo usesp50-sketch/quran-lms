@@ -16,6 +16,7 @@ import quizRoutes from "./routes/quizzes.js";
 import assignmentRoutes from "./routes/assignments.js";
 import examRoutes from "./routes/exams.js";
 import teacherRoutes from "./routes/teachers.js";
+import chatRoutes from "./routes/chat.js";
 import uploadRoutes from "./routes/uploads.js";
 import { pool } from "./db.js";
 import { UPLOAD_DRIVER } from "./media.js";
@@ -78,6 +79,7 @@ app.use("/api/quizzes", quizRoutes);
 app.use("/api/assignments", assignmentRoutes);
 app.use("/api/exams", examRoutes);
 app.use("/api/teachers", teacherRoutes);
+app.use("/api/chat", chatRoutes);
 app.use("/api/uploads", uploadRoutes);
 
 // Unknown API route -> JSON 404 (never the SPA shell).

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, uploadSubmission } from "../api";
+import Icon from "../components/Icon";
 
 const fileUrl = (name) =>
   !name ? "" : /^https?:\/\//i.test(name) ? name : `/api/uploads/${name}`;
@@ -298,11 +299,13 @@ export default function AssignmentDetail() {
           <div className="btn-row">
             {!recording ? (
               <button type="button" className="ok" onClick={startRecording}>
-                ● Record
+                <Icon name="circle" size={11} style={{ verticalAlign: "0", marginRight: 5 }} />
+                Record
               </button>
             ) : (
               <button type="button" className="danger" onClick={stopRecording}>
-                ■ Stop recording
+                <Icon name="square" size={11} style={{ verticalAlign: "0", marginRight: 5 }} />
+                Stop recording
               </button>
             )}
             {recording && <span className="badge st-rejected">recording...</span>}

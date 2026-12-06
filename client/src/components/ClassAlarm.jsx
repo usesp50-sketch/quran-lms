@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import Icon from "./Icon";
 
 const toUtcDate = (d) =>
   new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
@@ -131,7 +132,9 @@ export default function ClassAlarm() {
   return (
     <div className="alarm-overlay" role="alertdialog" aria-label="Class is starting">
       <div className="alarm-card">
-        <div className="alarm-ring">🔔</div>
+        <div className="alarm-ring">
+          <Icon name="bell" size={52} strokeWidth={1.4} />
+        </div>
         <small>Class time</small>
         <h2>{active.title}</h2>
         <p>

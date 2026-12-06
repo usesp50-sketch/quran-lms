@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import Icon from "../components/Icon";
 
 const initials = (name = "") =>
   name
@@ -72,7 +73,9 @@ export default function Students() {
         <div className="card muted">Loading students…</div>
       ) : filtered.length === 0 ? (
         <div className="section-card empty">
-          <span className="big">🧑‍🎓</span>
+          <span className="empty-ic">
+            <Icon name="users" size={34} />
+          </span>
           {students.length === 0
             ? "No students are assigned to you yet. An admin approves enrollments."
             : "No student matches your search."}
@@ -86,10 +89,16 @@ export default function Students() {
                 <b>{s.name}</b>
                 <div className="mail">{s.email}</div>
                 <div className="chips">
-                  <span className="mini-chip">🔥 {s.streak} day streak</span>
+                  <span className="mini-chip">
+                    <Icon name="flame" size={12} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                    {s.streak} day streak
+                  </span>
                   <span className="mini-chip">{s.course_count} course{s.course_count === 1 ? "" : "s"}</span>
                   {s.pending_homework > 0 && (
-                    <span className="mini-chip">📝 {s.pending_homework} pending</span>
+                    <span className="mini-chip">
+                      <Icon name="mic" size={12} style={{ verticalAlign: "-2px", marginRight: 3 }} />
+                      {s.pending_homework} pending
+                    </span>
                   )}
                 </div>
                 {s.courses && (
