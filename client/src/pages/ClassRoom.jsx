@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import ClassRecorder from "../components/ClassRecorder";
 import Icon from "../components/Icon";
 import JitsiRoom from "../components/JitsiRoom";
+import RecitationPanel from "../components/RecitationPanel";
 
 const toUtcDate = (d) =>
   new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
@@ -404,6 +405,8 @@ export default function ClassRoom() {
                 />
               </div>
             )}
+
+            <RecitationPanel classId={c.id} user={user} isManager={isManager} />
 
             <div className="card">
               <h3>Class info</h3>

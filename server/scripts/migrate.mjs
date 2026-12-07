@@ -19,5 +19,5 @@ const conn = await mysql.createConnection({
 });
 
 await conn.query(sql);
-console.log("Phase 1 migration applied to", dbConfig.database);
+console.log(`Migration ${name} applied to`, dbConfig.database);
 await conn.end();

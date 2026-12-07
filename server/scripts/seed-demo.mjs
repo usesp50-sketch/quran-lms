@@ -195,7 +195,13 @@ try {
     return r.insertId;
   };
 
-  const nextDemo = await addUpcoming(nazira, teacher1, "Nazira — Daily Recitation", hoursFromNow(2), "one_on_one");
+  const nextDemo = await addUpcoming(
+    nazira,
+    teacher1,
+    "Nazira — Daily Recitation",
+    new Date(Date.now() + 10 * 60000),
+    "one_on_one"
+  );
   await addUpcoming(tajweed, teacher1, "Tajweed — Madd Practice", hoursFromNow(26));
   const rescheduleTarget = await addUpcoming(nazira, teacher1, "Nazira — Weekly Assessment", hoursFromNow(50));
   await addUpcoming(hifz, teacher2, "Hifz — New Lesson", hoursFromNow(28));
@@ -314,6 +320,49 @@ try {
   ]);
   await addMessage(hifzGroup, teacher2, "This week's target is Surah Al-Ikhlas with correct madd. We will listen to each of you on Sunday.", 300);
   await addMessage(hifzGroup, zainab, "Understood. I have memorised the first three verses.", 280);
+
+  // ---------- demo Quran page for recitation checking ----------
+  const demoLines = [
+    "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+    "الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ",
+    "الرَّحْمَٰنِ الرَّحِيمِ",
+    "مَالِكِ يَوْمِ الدِّينِ",
+    "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+    "اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ",
+    "صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ",
+    "غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ",
+    "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+    "الم",
+    "ذَٰلِكَ الْكِتَابُ لَا رَيْبَ فِيهِ هُدًى لِّلْمُتَّقِينَ",
+    "الَّذِينَ يُؤْمِنُونَ بِالْغَيْبِ وَيُقِيمُونَ الصَّلَاةَ",
+  ];
+  const pageWidth = 900;
+  const pageHeight = 1250;
+  const lineTop = (index) => 128 + index * 88;
+  const lineBoxes = demoLines.map((text, index) => {
+    const y = lineTop(index);
+    return {
+      i: index,
+      text,
+      x: 0.06,
+      y: (y - 44) / pageHeight,
+      w: 0.88,
+      h: 58 / pageHeight,
+    };
+  });
+  const svgLines = demoLines
+    .map((text, index) => {
+      const y = lineTop(index);
+      return `<text x="846" y="${y}" text-anchor="end" font-family="Traditional Arabic, Scheherazade New, Amiri, serif" font-size="36" fill="#1d2a24">${text}</text>`;
+    })
+    .join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidth}" height="${pageHeight}" viewBox="0 0 ${pageWidth} ${pageHeight}"><rect width="100%" height="100%" fill="#fffdf7"/><rect x="24" y="24" width="${pageWidth - 48}" height="${pageHeight - 48}" fill="none" stroke="#d8cfba" stroke-width="2"/><text x="846" y="82" text-anchor="end" font-family="Georgia, serif" font-size="20" fill="#8a7b58">سورة الفاتحة</text>${svgLines}</svg>`;
+  const pageImage = `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
+  await conn.query(
+    `INSERT INTO class_pages (class_id, page_no, image_data, width, height, line_boxes, created_by)
+     VALUES (?, 1, ?, ?, ?, ?, ?)`,
+    [nextDemo, pageImage, pageWidth, pageHeight, JSON.stringify(lineBoxes), teacher1]
+  );
 
   await conn.commit();
   console.log("Fresh demo data seeded.");
