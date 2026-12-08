@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 
 export default function AssignmentForm() {
@@ -67,9 +67,6 @@ export default function AssignmentForm() {
     <div className="card form-card">
       <div className="page-actions">
         <h2>{editing ? "Edit assignment" : "New tilawat assignment"}</h2>
-        <Link className="btn light" to="/assignments">
-          Back
-        </Link>
       </div>
 
       {error && <div className="alert">{error}</div>}

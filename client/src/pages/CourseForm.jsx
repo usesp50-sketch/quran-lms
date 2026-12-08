@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 
@@ -75,9 +75,6 @@ export default function CourseForm() {
     <div className="card form-card">
       <div className="page-actions">
         <h2>{editing ? "Edit course" : "New course"}</h2>
-        <Link className="btn light" to={editing ? `/courses/${id}` : "/courses"}>
-          Back
-        </Link>
       </div>
 
       {error && <div className="alert">{error}</div>}

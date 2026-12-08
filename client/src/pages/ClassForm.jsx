@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 
@@ -86,9 +86,6 @@ export default function ClassForm() {
     <div className="card form-card">
       <div className="page-actions">
         <h2>{editing ? "Edit class" : "Schedule class"}</h2>
-        <Link className="btn light" to="/classes">
-          Back
-        </Link>
       </div>
 
       {error && <div className="alert">{error}</div>}

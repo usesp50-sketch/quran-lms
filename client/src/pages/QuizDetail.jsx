@@ -149,9 +149,6 @@ export default function QuizDetail() {
           </div>
         </div>
         <div className="btn-row">
-          <Link className="btn light" to="/quizzes">
-            Back
-          </Link>
           {canManage && (
             <>
               <Link className="btn light" to={`/quizzes/${id}/edit`}>

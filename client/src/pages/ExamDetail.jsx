@@ -127,9 +127,6 @@ export default function ExamDetail() {
           </div>
         </div>
         <div className="btn-row">
-          <Link className="btn light" to="/exams">
-            Back
-          </Link>
           {data.canManage && (
             <Link className="btn light" to={`/exams/${e.id}/edit`}>
               Edit

@@ -236,9 +236,6 @@ export default function AssignmentDetail() {
           </div>
         </div>
         <div className="btn-row">
-          <Link className="btn light" to="/assignments">
-            Back
-          </Link>
           {data.canManage && (
             <Link className="btn light" to={`/assignments/${a.id}/edit`}>
               Edit

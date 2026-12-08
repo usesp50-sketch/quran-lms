@@ -117,9 +117,6 @@ export default function CourseDetail() {
           <div className="muted">Teacher: {course.teacher_name || "Not assigned"}</div>
         </div>
         <div className="btn-row">
-          <Link className="btn light" to="/courses">
-            Back
-          </Link>
           {canManage && (
             <>
               <Link className="btn light" to={`/courses/${course.id}/edit`}>

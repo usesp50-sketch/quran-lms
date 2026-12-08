@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, uploadRecording } from "../api";
 
 const MAX_VIDEO = 1024 * 1024 * 1024;
@@ -158,9 +158,6 @@ export default function RecordingForm() {
     <div className="card form-card">
       <div className="page-actions">
         <h2>{editing ? "Edit recording" : "Add recording"}</h2>
-        <Link className="btn light" to="/recordings">
-          Back
-        </Link>
       </div>
 
       {error && <div className="alert">{error}</div>}

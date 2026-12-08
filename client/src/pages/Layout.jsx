@@ -42,6 +42,17 @@ function titleFor(path) {
   return hit ? hit[1] : "Quran Academy";
 }
 
+// Where the back button goes when there is no browser history to return to.
+function parentFor(path) {
+  if (path === "/profile") return "/";
+  if (path === "/admin/enrollments") return "/more";
+  for (const section of ["courses", "recordings", "quizzes", "assignments", "exams"]) {
+    if (path === `/${section}`) return "/more";
+    if (path.startsWith(`/${section}/`)) return `/${section}`;
+  }
+  return "/";
+}
+
 export default function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -131,6 +142,23 @@ export default function Layout() {
   const title =
     location.pathname === "/" ? `Assalam-o-Alaikum, ${String(user?.name || "").split(" ")[0]}` : titleFor(location.pathname);
 
+  // Bottom-nav roots already have a clear way back, so the topbar back button is
+  // only shown on section pages, detail pages and forms. The class room keeps
+  // its own Back action next to the class controls.
+  const path = location.pathname.replace(/\/+$/, "") || "/";
+  const tabRoots = [
+    "/",
+    "/classes",
+    "/more",
+    ...(isAdmin ? ["/students", "/admin/users"] : isTeacher ? ["/students", "/messages"] : ["/messages", "/recordings"]),
+  ];
+  const showBack = !tabRoots.includes(path) && !/^\/classes\/\d+$/.test(path);
+
+  function goBack() {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate(parentFor(path));
+  }
+
   return (
     <div className="app-shell">
       <aside className="app-side">
@@ -191,9 +219,15 @@ export default function Layout() {
       <main className="app-main">
         <div className="app-wrap">
           <header className="app-topbar">
-            <div>
+            <div className="app-title-block">
+              {showBack && (
+                <button type="button" className="app-back" onClick={goBack}>
+                  <Icon name="arrowLeft" size={14} strokeWidth={2.2} />
+                  Back
+                </button>
+              )}
               <div className="eyebrow">Quran Academy</div>
-              <h1>{title}</h1>
+              <h1 key={path}>{title}</h1>
             </div>
             <div className="app-topbar-right">
               <span className="role-chip">{user?.role}</span>
