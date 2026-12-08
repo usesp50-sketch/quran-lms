@@ -79,7 +79,7 @@ The repository root contains `vercel.json`, `api/index.js`, and a root `package.
 | `BLOB_READ_WRITE_TOKEN` | from `vercel blob store connect` | Server-side token used to sign client uploads and delete blobs. |
 | `BLOB_STORE_ID` | `store_…` | Added automatically by Vercel. |
 | `BLOB_WEBHOOK_PUBLIC_KEY` | public key | Added automatically by Vercel. |
-| `JITSI_DOMAIN` | `meet.jit.si` | Or your self-hosted domain. |
+| `JITSI_DOMAIN` | `meet.element.io` | Public fallback until your own `meet.<domain>` exists. |
 | `NODE_ENV` | `production` | Required — enables strict JWT secret check. |
 | `CLIENT_ORIGIN` | `https://<project>.vercel.app` | Optional; used for CORS. |
 | `ADMIN_EMAIL` | `admin@example.com` | Used only by the one-time setup command. |
@@ -125,7 +125,7 @@ Verify the API directly:
 
 ```
 GET https://<project>.vercel.app/api/health   → {"ok":true,"db":"connected"}
-GET https://<project>.vercel.app/api/config   → {"jitsi_domain":"meet.jit.si","upload_driver":"vercel-blob"}
+GET https://<project>.vercel.app/api/config   → {"jitsi_domain":"meet.element.io","upload_driver":"vercel-blob"}
 ```
 
 ## 8. Notes and limits
@@ -133,7 +133,7 @@ GET https://<project>.vercel.app/api/config   → {"jitsi_domain":"meet.jit.si",
 - **Uploads:** recordings and tilawat audio go straight from the browser to Vercel Blob. The API function only stores metadata, so large files never hit the function body limit.
 - **Download:** `/api/recordings/:id/download` checks enrollment/role, then redirects to the Blob URL with `?download=1`.
 - **Video format:** Chrome/Edge record `video/mp4` directly. The recorder requests MP4 first and falls back to WebM; the Blob driver preserves the uploaded format.
-- **Jitsi:** use `meet.jit.si` (95-minute limit, embedding allowed). Public servers that set a `frame-ancestors` CSP (for example `meet.ffmuc.net`) cannot be embedded in the LMS. Self-host Jitsi (`deploy/jitsi/`) for an unbranded, unlimited production setup.
+- **Jitsi:** `meet.jit.si` now sends rooms to a members-only sign-in and disables the external/iframe API, so the server falls back to `meet.element.io` (embedding allowed). Public servers that set a `frame-ancestors` CSP (for example `meet.ffmuc.net`) cannot be embedded in the LMS. Self-host Jitsi (`deploy/jitsi/`) for an unbranded, unlimited production setup.
 - **Database:** TiDB Cloud Starter scales to zero when idle. The first request after inactivity may take a moment to wake the cluster.
 - **Function timeout:** 60 seconds is configured. Media transfer happens directly between the browser and Blob storage.
 - **Security:** never commit `.env`, blob tokens, or production admin passwords. Rotate `JWT_SECRET` if it is ever exposed.

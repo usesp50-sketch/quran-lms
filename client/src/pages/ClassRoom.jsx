@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import { api, getToken } from "../api";
 import { useAuth } from "../auth";
 import ClassRecorder from "../components/ClassRecorder";
@@ -51,6 +52,9 @@ export default function ClassRoom() {
   const [reschedule, setReschedule] = useState(null);
   const [extendPrompt, setExtendPrompt] = useState(false);
   const [extending, setExtending] = useState(false);
+  const [startingClass, setStartingClass] = useState(false);
+  const [roomStarted, setRoomStarted] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const joinedRef = useRef(false);
   const recorderRef = useRef(null);
   const recorderCardRef = useRef(null);
@@ -80,6 +84,14 @@ export default function ClassRoom() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  useEffect(() => {
+    setRoomStarted(false);
+    setStartingClass(false);
+    setConfirmEnd(false);
+    extendAskedRef.current = false;
+    setExtendPrompt(false);
   }, [id]);
 
   // Check every 20s whether the class ended (students leave when the teacher ends it)
@@ -114,8 +126,8 @@ export default function ClassRoom() {
   useEffect(() => {
     const cls = data?.class;
     if (!cls) return undefined;
-    const manager = user.role === "admin" || (user.role === "teacher" && cls.teacher_id === user.id);
-    if (!manager || ["ended", "cancelled"].includes(cls.status) || extendAskedRef.current) return undefined;
+    const isClassTeacher = user.role === "teacher" && cls.teacher_id === user.id;
+    if (!isClassTeacher || ["ended", "cancelled"].includes(cls.status) || extendAskedRef.current) return undefined;
 
     const endMs = toUtcDate(cls.scheduled_at).getTime() + cls.duration_min * 60000;
     const tick = () => {
@@ -148,7 +160,9 @@ export default function ClassRoom() {
 
   const c = data.class;
   const isManager = user.role === "admin" || (user.role === "teacher" && c.teacher_id === user.id);
+  const classTeacher = user.role === "teacher" && c.teacher_id === user.id;
   const ended = c.status === "ended";
+  const showStartGate = classTeacher && c.status === "scheduled" && !roomStarted;
   const canSeeRoom =
     data.jitsiDomain && c.room_name && (isManager || data.attendance || data.canJoin);
   const showFrame = canSeeRoom && !ended;
@@ -165,11 +179,43 @@ export default function ClassRoom() {
     }
   }
 
+  async function startClassAndRecord() {
+    setError("");
+    setStartingClass(true);
+    try {
+      const started = recorderRef.current ? await recorderRef.current.start() : false;
+      if (!started) {
+        setError(
+          "Recording did not start. Allow screen share and microphone, or choose “Join without recording” if you cannot record today."
+        );
+        return;
+      }
+      setRoomStarted(true);
+    } finally {
+      setStartingClass(false);
+    }
+  }
+
+  function joinWithoutRecording() {
+    setError("");
+    setRoomStarted(true);
+  }
+
   async function endClass() {
-    if (!window.confirm("End this class? The meeting will close and students will see 'class completed'.")) return;
+    setConfirmEnd(false);
     setEnding(true);
     setExtendPrompt(false);
     extendAskedRef.current = true;
+    // Stop first and wait for the recorder to finalise its file so the full
+    // class is captured before the meeting closes. Never wait forever.
+    try {
+      await Promise.race([
+        Promise.resolve(recorderRef.current?.stop?.()).catch(() => false),
+        new Promise((resolve) => setTimeout(resolve, 15000)),
+      ]);
+    } catch {
+      // A recorder problem must never block ending the class.
+    }
     try {
       await api(`/classes/${c.id}/status`, { method: "PATCH", body: { status: "ended" } });
       setMeeting("left");
@@ -292,7 +338,7 @@ export default function ClassRoom() {
             Back
           </Link>
           {isManager && showFrame && (
-            <button className="danger" disabled={ending} onClick={endClass}>
+            <button className="danger" disabled={ending} onClick={() => setConfirmEnd(true)}>
               {ending ? "Ending..." : (
                 <>
                   <Icon name="square" size={11} style={{ verticalAlign: "0", marginRight: 5 }} />
@@ -311,6 +357,23 @@ export default function ClassRoom() {
 
       {error && <div className="alert">{error}</div>}
 
+      {confirmEnd && (
+        <div className="card">
+          <h3>End this class?</h3>
+          <p className="muted small" style={{ marginTop: 0 }}>
+            The recording is saved first, then the meeting closes and students see “class completed”.
+          </p>
+          <div className="btn-row">
+            <button className="danger" disabled={ending} onClick={endClass}>
+              {ending ? "Saving recording..." : "Yes, end class"}
+            </button>
+            <button className="btn light" disabled={ending} onClick={() => setConfirmEnd(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       {joining && <div className="card muted">Marking attendance...</div>}
 
       {!canSeeRoom && (
@@ -327,7 +390,30 @@ export default function ClassRoom() {
       {canSeeRoom && (
         <div className={`class-room${theater ? " theater" : ""}`}>
           <div className="room-frame">
-            {ended ? (
+            {showStartGate ? (
+              <div className="room-state">
+                <span className="room-state-icon">
+                  <Icon name="monitor" size={28} strokeWidth={1.6} />
+                </span>
+                <h3>Start class and recording</h3>
+                <p className="muted small">
+                  This class is recorded from the start and saved automatically when you end it. Chrome will ask you
+                  to choose a screen or tab, so tick <b>Share system audio</b> and allow the microphone.
+                </p>
+                <div className="btn-row">
+                  <button className="btn" disabled={startingClass} onClick={startClassAndRecord}>
+                    {startingClass ? "Starting…" : "Start class & record"}
+                  </button>
+                  <button className="btn light" disabled={startingClass} onClick={joinWithoutRecording}>
+                    Join without recording
+                  </button>
+                </div>
+                <p className="muted small" style={{ marginBottom: 0 }}>
+                  Recording is required for the academy archive. If the browser blocks screen sharing, use “Record in a
+                  new tab” from the recorder card after joining.
+                </p>
+              </div>
+            ) : ended ? (
               <div className="room-state">
                 <span className="room-state-icon">
                   <Icon name="checkCircle" size={28} strokeWidth={1.6} />
@@ -369,7 +455,7 @@ export default function ClassRoom() {
                     Join again
                   </button>
                   {isManager && (
-                    <button className="small danger" disabled={ending} onClick={endClass}>
+                    <button className="small danger" disabled={ending} onClick={() => setConfirmEnd(true)}>
                       {ending ? "Ending..." : "End class"}
                     </button>
                   )}
@@ -471,10 +557,10 @@ export default function ClassRoom() {
               </button>
             </div>
 
-            {data.jitsiDomain === "meet.jit.si" && (
+            {["meet.jit.si", "meet.element.io"].includes(data.jitsiDomain) && (
               <div className="alert" style={{ marginTop: 0 }}>
-                <b>Note:</b> the free <code>meet.jit.si</code> server limits meetings to 95 minutes. Self-host Jitsi
-                for longer, unbranded classes.
+                <b>Note:</b> this is a public fallback server. Self-host Jitsi on your own domain for permanent,
+                unbranded classes with no meeting limit.
               </div>
             )}
 
@@ -630,14 +716,19 @@ export default function ClassRoom() {
 
       {extendPrompt && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="extend-card">
+          <motion.div
+            className="extend-card"
+            initial={{ opacity: 0, y: 10, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
             <h3>Class time is almost over</h3>
             <p className="muted small">
               The 30 minutes are nearly finished. End the class now, or give your student extra time.
               Any extra time is recorded with the class.
             </p>
             <div className="btn-row">
-              <button className="danger" disabled={extending} onClick={endClass}>
+              <button className="danger" disabled={extending} onClick={() => { setExtendPrompt(false); setConfirmEnd(true); }}>
                 {ending ? "Ending…" : "End class"}
               </button>
               <button className="light" disabled={extending} onClick={() => setExtendPrompt(false)}>
@@ -651,7 +742,7 @@ export default function ClassRoom() {
                 </button>
               ))}
             </div>
-          </div>
+          </motion.div>
         </div>
       )}
     </>

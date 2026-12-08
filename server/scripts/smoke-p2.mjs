@@ -1,4 +1,4 @@
-const BASE = "http://localhost:5000/api";
+const BASE = process.env.SMOKE_BASE || "http://localhost:5000/api";
 
 async function call(path, { method = "GET", body, token } = {}) {
   const res = await fetch(BASE + path, {
@@ -44,7 +44,6 @@ const nowClass = await call("/classes", {
     title: "Smoke Live Class",
     type: "batch",
     scheduled_at: utcDT(new Date(Date.now() - 5 * 60000)),
-    duration_min: 40,
   },
 });
 check("teacher schedules class", nowClass.status === 201, JSON.stringify(nowClass.data));
@@ -130,7 +129,6 @@ const otherClass = await call("/classes", {
     title: "Not Enrolled Class",
     type: "batch",
     scheduled_at: utcDT(new Date(Date.now() - 2 * 60000)),
-    duration_min: 40,
   },
 });
 check("teacher schedules class for other course", otherClass.status === 201);

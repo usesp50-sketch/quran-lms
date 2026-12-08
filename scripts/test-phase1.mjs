@@ -78,7 +78,7 @@ check("fees API removed", fees.status === 404);
 const courses = await call("/courses", { token: teacher });
 const courseId = courses.data.courses?.[0]?.id;
 if (courseId) {
-  const created = await call("/classes", {
+  const rejected = await call("/classes", {
     token: teacher,
     method: "POST",
     body: {
@@ -89,7 +89,19 @@ if (courseId) {
       duration_min: 55,
     },
   });
-  check("create class forces 30 minutes", created.status === 201 && created.data.duration_min === 30, JSON.stringify(created.data));
+  check("non-30-minute class rejected", rejected.status === 400, JSON.stringify(rejected.data));
+
+  const created = await call("/classes", {
+    token: teacher,
+    method: "POST",
+    body: {
+      course_id: courseId,
+      title: "Phase 1 duration check",
+      type: "batch",
+      scheduled_at: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 19).replace("T", " "),
+    },
+  });
+  check("create class is 30 minutes", created.status === 201 && created.data.duration_min === 30, JSON.stringify(created.data));
   if (created.data.id) {
     const detail = await call(`/classes/${created.data.id}`, { token: teacher });
     check("stored duration is 30", detail.data.class?.duration_min === 30);

@@ -1,0 +1,91 @@
+{
+  "name": "quran-academy-desktop",
+  "productName": "Quran Academy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Quran Academy LMS desktop application",
+  "author": "Quran Academy",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "icon": "node make-icon.mjs",
+    "dist:win": "npm run icon && electron-builder --win --x64",
+    "dist:mac": "npm run icon && electron-builder --mac",
+    "dist:linux": "npm run icon && electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.quranacademy.lms",
+    "productName": "Quran Academy",
+    "copyright": "Copyright (c) Quran Academy",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "../client/dist",
+        "to": "client"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Quran-Academy-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Quran-Academy-${version}-portable.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Quran Academy",
+      "artifactName": "Quran-Academy-${version}-setup.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.education",
+      "icon": "build/icon.png",
+      "artifactName": "Quran-Academy-${version}.${ext}",
+      "darkModeSupport": false
+    },
+    "dmg": {
+      "title": "Quran Academy ${version}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Education",
+      "icon": "build/icon.png"
+    }
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}

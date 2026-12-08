@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
+import { isNativeShell } from "../api";
 import Icon from "../components/Icon";
 
 const initials = (name = "") =>
@@ -83,6 +84,15 @@ export default function More() {
             </div>
             <span className="pill">Open</span>
           </Link>
+          {isNativeShell() ? (
+            <Link className="data-row" to="/connect">
+              <div className="main">
+                <b>Academy server</b>
+                <small>Change the address this app connects to</small>
+              </div>
+              <span className="pill">Open</span>
+            </Link>
+          ) : null}
           <div className="data-row">
             <div className="main">
               <b>Logout</b>

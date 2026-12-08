@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes, Outlet } from "react-router-dom";
 import { useAuth } from "./auth";
+import { getServerBase, isNativeShell } from "./api";
 import Layout from "./pages/Layout";
+import Connect from "./pages/Connect";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Pending from "./pages/Pending";
@@ -60,8 +62,11 @@ function ChatOnly() {
 }
 
 export default function App() {
+  if (isNativeShell() && !getServerBase()) return <Connect />;
+
   return (
     <Routes>
+      <Route path="/connect" element={<Connect embedded />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/pending" element={<Pending />} />

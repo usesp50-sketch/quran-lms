@@ -21,11 +21,11 @@ import recitationRoutes from "./routes/recitation.js";
 import uploadRoutes from "./routes/uploads.js";
 import { pool } from "./db.js";
 import { UPLOAD_DRIVER } from "./media.js";
+import { JITSI_DOMAIN, JITSI_ORIGINS, warnAboutFallback } from "./lib/jitsi.js";
 
 const app = express();
-const JITSI_DOMAIN = process.env.JITSI_DOMAIN || "meet.jit.si";
+warnAboutFallback();
 
-const JITSI_ORIGINS = [...new Set([`https://${JITSI_DOMAIN}`, "https://meet.ffmuc.net", "https://meet.jit.si"])];
 const jitsiList = JITSI_ORIGINS.map((o) => `"${o}"`).join(" ");
 const PERMISSIONS_POLICY = [
   `camera=(self ${jitsiList})`,
@@ -49,7 +49,31 @@ app.use((req, res, next) => {
 const allowedOrigin =
   process.env.CLIENT_ORIGIN ||
   (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:5173");
-app.use(cors({ origin: allowedOrigin }));
+
+// The React bundle also runs inside the Electron and Android shells, whose
+// origins are not http(s) websites. Allow those known local origins in addition
+// to the configured website origin.
+const allowedOrigins = new Set([
+  allowedOrigin,
+  "http://localhost:5173",
+  "http://localhost:5055",
+  "http://127.0.0.1:5173",
+  "http://127.0.0.1:5055",
+  "app://local",
+  "https://localhost",
+  "capacitor://localhost",
+]);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Same-origin/non-browser requests (curl, health checks) send no Origin.
+      if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+      return callback(null, false);
+    },
+    credentials: false,
+  })
+);
 app.use(express.json({ limit: "4mb" }));
 
 app.get("/api/health", async (req, res) => {

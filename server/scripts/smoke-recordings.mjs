@@ -1,5 +1,5 @@
-const BASE = "http://localhost:5000/api";
-const ROOT = "http://localhost:5000";
+const BASE = process.env.SMOKE_BASE || "http://localhost:5000/api";
+const ROOT = process.env.SMOKE_ROOT || process.env.SMOKE_BASE?.replace(/\/api$/, "") || "http://localhost:5000";
 
 async function call(path, { method = "GET", body, token } = {}) {
   const res = await fetch(BASE + path, {

@@ -1,4 +1,4 @@
-const BASE = "http://localhost:5000/api";
+const BASE = process.env.SMOKE_BASE || "http://localhost:5000/api";
 
 async function call(path, { method = "GET", body, token } = {}) {
   const res = await fetch(BASE + path, {

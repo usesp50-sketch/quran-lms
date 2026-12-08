@@ -2,8 +2,75 @@ import { put as putBlob } from "@vercel/blob/client";
 
 const TOKEN_KEY = "qlms_token";
 const USER_KEY = "qlms_user";
+const SERVER_KEY = "qlms_server_url";
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
+
+// ---------------------------------------------------------------------------
+// Server address
+// The web build is served by the same Express server, so a relative "/api"
+// works. Native shells (Electron, Android) load the bundle from a local origin
+// and therefore need an absolute academy server address, chosen at first run.
+// ---------------------------------------------------------------------------
+
+export function normalizeServerBase(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("Enter a full address, for example https://app.example.com");
+  }
+  if (!["http:", "https:"].includes(url.protocol))
+    throw new Error("The server address must start with http:// or https://");
+  return `${url.origin}${url.pathname.replace(/\/+$/, "").replace(/\/api$/, "")}`;
+}
+
+export function getServerBase() {
+  const stored = localStorage.getItem(SERVER_KEY);
+  if (stored !== null) return stored;
+  return normalizeServerBase(import.meta.env.VITE_API_BASE || "");
+}
+
+export function setServerBase(value) {
+  const base = normalizeServerBase(value);
+  if (base) localStorage.setItem(SERVER_KEY, base);
+  else localStorage.removeItem(SERVER_KEY);
+  configPromise = null;
+  return base;
+}
+
+export function clearServerBase() {
+  localStorage.removeItem(SERVER_KEY);
+  configPromise = null;
+}
+
+export function isNativeShell() {
+  return Boolean(
+    (typeof window !== "undefined" &&
+      (window.qlmsDesktop?.isDesktop || window.Capacitor?.isNativePlatform?.())) ||
+      import.meta.env.VITE_NATIVE_SHELL === "1"
+  );
+}
+
+export function apiUrl(path) {
+  return `${getServerBase()}/api${path}`;
+}
+
+export async function checkServer(value) {
+  const base = normalizeServerBase(value);
+  let res;
+  try {
+    res = await fetch(`${base}/api/health`, { headers: { accept: "application/json" } });
+  } catch {
+    throw new Error("Could not reach that server. Check the address and your internet connection.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok !== true)
+    throw new Error("That address responded, but it is not a Quran Academy server.");
+  return { base, data };
+}
 
 export function saveSession(token, user) {
   localStorage.setItem(TOKEN_KEY, token);
@@ -44,7 +111,7 @@ export async function api(path, { method = "GET", body } = {}) {
 
   let res;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(apiUrl(path), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -65,7 +132,7 @@ export async function apiUpload(path, formData) {
 
   let res;
   try {
-    res = await fetch(`/api${path}`, { method: "POST", headers, body: formData });
+    res = await fetch(apiUrl(path), { method: "POST", headers, body: formData });
   } catch {
     throw new Error(NETWORK_ERROR);
   }
@@ -79,7 +146,7 @@ export async function apiUpload(path, formData) {
 export function apiUploadProgress(path, formData, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api${path}`);
+    xhr.open("POST", apiUrl(path));
 
     const token = getToken();
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);

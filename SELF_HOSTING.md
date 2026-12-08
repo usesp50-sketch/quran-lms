@@ -1,7 +1,7 @@
 # Self-hosting the Quran Academy LMS
 
 One VPS runs everything: the React site, the API, MySQL, HTTPS, and your own Jitsi.
-No Vercel, no 95-minute limit, no Jitsi logo.
+No Vercel, no public-server branding, no meeting cap.
 
 ## What you need
 
@@ -60,8 +60,8 @@ The logo, time limit, and branding are now yours.
 | Site + API | Vercel functions | Express container |
 | Database | TiDB Cloud | MySQL container (volume `db_data`) |
 | Recordings | Vercel Blob | `server/uploads` volume |
-| Live class | `meet.jit.si` | `meet.yourbrand.com` |
-| Class length | 95 minutes | unlimited |
+| Live class | `meet.element.io` fallback | `meet.yourbrand.com` |
+| Class length | fixed 30 minutes | fixed 30 minutes (extendable) |
 | Branding | Jitsi's | yours |
 | Cost | free/Pro, per-GB egress | ~€7–13/month flat |
 

@@ -1,6 +1,6 @@
 # Quran Academy LMS
 
-A production-ready online Quran academy platform: live Jitsi classes, MP4 class recordings, quizzes and exams, tilawat audio submissions, enrollment approval, and manual fee records.
+A production-ready online Quran academy platform: live Jitsi classes with automatic MP4 recording, a start-of-class alarm, reschedule requests and extensions, teacher-led chat groups, live recitation with line highlighting, quizzes and exams, tilawat audio submissions, and enrollment approval.
 
 Live HTTPS demo: **https://quran-lms-chi.vercel.app**
 
@@ -10,7 +10,7 @@ Live HTTPS demo: **https://quran-lms-chi.vercel.app**
 - **Server:** Node.js + Express + JWT auth (also runs as a Vercel serverless function)
 - **Database:** MySQL-compatible (TiDB Cloud Serverless on Vercel; local MySQL/XAMPP for development)
 - **Media storage:** Vercel Blob direct uploads on Vercel; local disk + ffmpeg on VPS/local
-- **Live classes:** Jitsi External API. Default `meet.jit.si` (free public server, 95-minute limit, iframe embedding allowed). Self-hosted `meet.<domain>` recommended for production.
+- **Live classes:** Jitsi External API. `meet.jit.si` has disabled embedded meetings, so the safe public fallback is `meet.element.io`; a self-hosted `meet.<domain>` is the production target.
 - **Cost:** Free tiers only on Vercel path (Vercel Hobby + TiDB Cloud Starter + Vercel Blob). No paid SDKs or APIs.
 
 ## Deploy to Vercel (recommended for a shareable demo)
@@ -29,7 +29,7 @@ Full step-by-step guide: **[`VERCEL.md`](VERCEL.md)**.
    | `BLOB_READ_WRITE_TOKEN` | Created by `vercel blob store connect --add-rw-token` |
    | `BLOB_STORE_ID` | Added automatically by Vercel |
    | `BLOB_WEBHOOK_PUBLIC_KEY` | Added automatically by Vercel |
-   | `JITSI_DOMAIN` | `meet.jit.si` or your self-hosted domain |
+   | `JITSI_DOMAIN` | `meet.element.io` (public fallback) or your self-hosted domain |
    | `NODE_ENV` | `production` |
    | `CLIENT_ORIGIN` | Your Vercel domain (optional) |
    | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | First admin credentials (8+ char password) |
@@ -125,13 +125,17 @@ Class room behaviour:
 
 - Jitsi is embedded with the **external API** (not a plain iframe) — the class automatically becomes `live` when the teacher joins.
 - **Camera/mic:** both the production Express server and Vite dev server send `Permissions-Policy` allowing `camera`, `microphone`, and `display-capture` for the Jitsi origin. The **Test mic & camera** button diagnoses device issues.
-- **Record button inside the meeting:** a red ● custom toolbar button next to mic/video (`customToolbarButtons`, `toolbarButtonClicked`). The side panel also offers **Start recording** and **Record audio only**.
-- **End class** (teacher/admin) immediately closes the meeting and shows a branded ended panel instead of Jitsi's "left meeting" ads screen, with **Reopen class** and a recordings link.
-- **Join again** panel after leaving, instead of Jitsi's ad-heavy screen.
-- **Bigger view** makes the meeting full width so the toolbar does not get squeezed on small screens.
+- **Fixed 30-minute classes:** every class is exactly 30 minutes. The API rejects any other `duration_min`, and only `/extend` may add time.
+- **Start alarm:** a ring and browser notification fire for the teacher and the student at the scheduled start. Dismissing it is per class per session.
+- **Start class & record:** the teacher gets one gate screen before the room opens. One click starts screen + audio recording and joins the meeting; the browser asks for a screen/tab and microphone. **Join without recording** is available as an explicit fallback.
+- **Extend:** 30 seconds before the end, the teacher sees an End / Extend popup. Extending adds 5, 10, or 15 minutes and records the extra time in `duration_min`. Students cannot extend.
+- **Reschedule:** a student can request a new time until the configurable cutoff (default 4 hours before start); the teacher accepts or declines. The teacher can also reschedule directly.
+- **End class** saves the recording first, then closes the meeting and shows a branded ended panel instead of Jitsi's "left meeting" ads screen.
 - When a teacher ends a class, students' pages update automatically within ~20 seconds.
+- **Admin silent watch:** admins can open any class or recitation without notifying the teacher or students.
 
-> Jitsi note: the default `JITSI_DOMAIN=meet.jit.si` allows iframe embedding from any HTTPS origin and limits meetings to 95 minutes. Other free public servers such as `meet.ffmuc.net` block third-party embedding with a `frame-ancestors` CSP, so they will not work inside the LMS. Self-hosting `meet.<domain>` is the recommended production path (`deploy/jitsi/`).
+> Jitsi note: `meet.jit.si` now redirects rooms to a members-only sign-in and disables the embedded API, so it cannot run inside the LMS. The server falls back to `meet.element.io`, which still allows embedding. Public servers that set a `frame-ancestors` CSP (for example `meet.ffmuc.net`) cannot be embedded. Self-hosting `meet.<domain>` is the production path (`deploy/jitsi/`).
+
 
 ### Recordings
 
@@ -145,7 +149,8 @@ Class room behaviour:
 
 On Vercel, the recorder requests MP4 first and falls back to WebM; Vercel Blob preserves the uploaded format and serves it with `?download=1`. On local/VPS, Chrome/Edge record `video/mp4` directly; older browsers produce WebM that ffmpeg converts to MP4 (`TRANSCODE_MP4=0` disables conversion). If conversion fails, the original file is kept so no recording is lost.
 
-**Class recording:** click the red ● button in the Jitsi toolbar or **Start recording** in the side panel (screen/tab + tab audio + mic). Stopping uploads automatically and adds an MP4 to the Recordings page with a Download button. The current tab is included in the picker (`selfBrowserSurface: "include"`); tick **Share tab audio** to capture students' voices. If screen sharing fails, use **Record audio only**.
+**Class recording:** the recording starts with the class from the teacher's **Start class & record** gate and stops automatically when the teacher ends the class. Screen/tab + tab audio + mic are captured, the file uploads, and an MP4 appears on the Recordings page with a Download button. The current tab is included in the picker (`selfBrowserSurface: "include"`); tick **Share system audio** to capture students' voices. If screen sharing is blocked, **Record audio only** is available from the recorder card.
+
 
 ### Quizzes, exams, tilawat
 
@@ -170,43 +175,66 @@ Exams (manual results):
 - `POST /api/exams`, `PUT /api/exams/:id`, `DELETE /api/exams/:id`
 - `PATCH /api/exams/:id/results/:studentId` — marks + optional grade + remarks; grade auto-assigned when blank (A+ / A / B / C / D / F)
 
-### Fees (manual records)
+### Chat and groups
 
-- `GET /api/fees` — admin: all invoices; student: own. Filters `?student_id=`, `?status=`, `?period=YYYY-MM`; includes billed/collected/outstanding summary. Teachers get 403.
-- `GET /api/fees/students` — active students for the invoice form
-- `POST /api/fees/invoices` — manual invoice (student + month + amount + due date)
-- `GET /api/fees/invoices/:id`, `PUT /api/fees/invoices/:id`, `DELETE /api/fees/invoices/:id`
-- `POST /api/fees/invoices/:id/payments` — cash / bank / JazzCash / Easypaisa / other; status auto-updates unpaid → partial → paid
-- `DELETE /api/fees/payments/:id` — correction, recalculates status
-- `POST /api/fees/generate` — monthly invoices for all active students (idempotent)
-- UI: fee summary, invoice form, monthly generation, invoice detail, payment form, printable receipt
+- `GET /api/chat/groups` — groups the user belongs to
+- `POST /api/chat/groups` — teacher only; the creating teacher is group admin
+- `POST /api/chat/groups/:id/members` — group admin adds their own students
+- `GET /api/chat/groups/:id/messages`, `POST /api/chat/groups/:id/messages`
+- Teacher can direct-message any student enrolled in their courses; students cannot DM other students and cannot create groups
+- Admins have no chat or group visibility by design
+
+### Recitation
+
+- `GET /api/recitation/pages`, `GET /api/recitation/pages/:pageNo` — page image plus normalized line boxes
+- `GET /api/recitation/classes/:classId/live`, `POST /api/recitation/classes/:classId/live` — shared live state for the teacher and student
+- The browser transcribes Arabic with `SpeechRecognition` (Chrome/Edge), matches the heard words to the expected line, and highlights the current Quran page line
+- Wrong-line detection raises a visible alert only; it never stops the student
+- Admins can watch the live state silently
 
 ## Tests
 
+Start the API with the local upload driver for the upload checks (the production
+`vercel-blob` driver uploads directly from the browser, so those scripts need a
+local-driver instance):
+
 ```bash
 cd server
+set PORT=5058
+set UPLOAD_DRIVER=local
+node src/index.js
+
+set SMOKE_BASE=http://localhost:5058/api
 node scripts/smoke.mjs              # auth/roles (20 checks)
 node scripts/smoke-p1.mjs           # courses/lessons/enrollment (24 checks)
-node scripts/smoke-p2.mjs           # classes/attendance/status (36 checks)
+node scripts/smoke-p2.mjs           # classes/attendance/status/extend (36 checks)
 node scripts/smoke-p3.mjs           # recordings YouTube (31 checks)
 node scripts/smoke-recordings.mjs   # hosted recording upload (36 checks)
 node scripts/smoke-p4.mjs           # quizzes/tilawat/exams (94 checks)
-node scripts/smoke-p5.mjs           # fees/invoices/payments (57 checks)
 ```
 
-Total: **298 checks**. All scripts run against demo data and clean up their own test records.
+Root-level feature checks (chat, recitation, phase 1):
+
+```bash
+set BASE=http://localhost:5058/api
+node scripts/test-phase1.mjs        # 14 checks
+node scripts/test-chat.mjs          # 19 checks
+node scripts/test-recitation.mjs    # 13 checks
+```
+
+All scripts run against demo data and clean up their own test records.
 
 ## Project phases
 
 - P0 foundation — auth, roles, approval, dashboard ✅
 - P1 courses, lessons, enrollment approval ✅
-- P2 live classes (Jitsi external API, start/end class) + attendance ✅
-- P3 recordings (YouTube unlisted) ✅
-- P3b hosted video upload + in-class screen recorder ✅
+- P2 live classes (Jitsi external API, start/end class, alarm, reschedule, extend) + attendance ✅
+- P3 recordings (YouTube unlisted + automatic in-class recording) ✅
 - P4 quizzes (auto-grade), exams/results, tilawat audio submissions ✅
-- P5 fees (manual records) ✅
+- P5 teacher-led chat groups and live recitation ✅
 - P6 VPS deployment (Nginx + HTTPS + systemd + self-hosted Jitsi) ✅
 - P7 Vercel serverless deployment (TiDB Cloud + Vercel Blob) ✅
+- Native desktop/Android shells — built, deferred until the web app is signed off
 
 ## Deployment guides
 

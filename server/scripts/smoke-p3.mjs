@@ -1,4 +1,4 @@
-const BASE = "http://localhost:5000/api";
+const BASE = process.env.SMOKE_BASE || "http://localhost:5000/api";
 
 async function call(path, { method = "GET", body, token } = {}) {
   const res = await fetch(BASE + path, {
@@ -61,7 +61,6 @@ if (!cls) {
       title: "Smoke Recording Class",
       type: "batch",
       scheduled_at: "2026-12-29T10:00",
-      duration_min: 40,
     },
   });
   cls = made.data.id ? { id: made.data.id } : null;
@@ -143,7 +142,6 @@ const otherClass = await call("/classes", {
     title: "Smoke Rec Other Class",
     type: "batch",
     scheduled_at: "2026-12-30T10:00",
-    duration_min: 40,
   },
 });
 const crossClass = await call("/recordings", {

@@ -67,6 +67,13 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
   const mimeRef = useRef("");
   const audioOnlyRef = useRef(false);
   const previewRef = useRef(null);
+  const stopResolveRef = useRef(null);
+
+  function resolveStop(value = true) {
+    const resolve = stopResolveRef.current;
+    stopResolveRef.current = null;
+    if (resolve) resolve(value);
+  }
 
   function cleanupTracks() {
     for (const stream of streamsRef.current) {
@@ -105,17 +112,18 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
 
   useImperativeHandle(ref, () => ({
     start: () => {
-      if (phase === "recording" || phase === "upload") return;
-      start("screen");
+      if (phase === "recording" || phase === "upload") return Promise.resolve(false);
+      return start("screen");
     },
     startAudio: () => {
-      if (phase === "recording" || phase === "upload") return;
-      start("audio");
+      if (phase === "recording" || phase === "upload") return Promise.resolve(false);
+      return start("audio");
     },
     toggle: () => {
       if (recorderRef.current?.state === "recording") stop();
       else start("screen");
     },
+    stop: () => stop(),
     isRecording: () => recorderRef.current?.state === "recording",
   }));
 
@@ -137,18 +145,18 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Recording is not supported in this browser. Use Chrome or Edge on desktop.");
-      return;
+      return false;
     }
     if (nextMode === "screen" && !navigator.mediaDevices.getDisplayMedia) {
       setError("Screen recording is not supported in this browser. Use Chrome or Edge on desktop.");
-      return;
+      return false;
     }
 
     const audioOnly = nextMode === "audio";
     const mime = pickMime(audioOnly);
     if (!mime) {
       setError("MediaRecorder is not supported in this browser. Use Chrome or Edge on desktop.");
-      return;
+      return false;
     }
     mimeRef.current = mime;
     audioOnlyRef.current = audioOnly;
@@ -241,14 +249,19 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
         secondsRef.current += 1;
         setSeconds(secondsRef.current);
       }, 1000);
+      return true;
     } catch (e) {
       cleanupTracks();
       setPhase("idle");
       setError(friendlyError(e));
+      return false;
     }
   }
 
   async function finishRecording() {
+    // The class-end flow waits for this so the full recording is captured
+    // before the meeting closes.
+    resolveStop(true);
     const audioOnly = audioOnlyRef.current;
     const fallbackType = audioOnly ? "audio/webm" : "video/webm";
     const blob = new Blob(chunksRef.current, { type: mimeRef.current || fallbackType });
@@ -313,7 +326,14 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
   }
 
   function stop() {
-    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    const recorder = recorderRef.current;
+    if (recorder?.state === "recording") {
+      return new Promise((resolve) => {
+        stopResolveRef.current = resolve;
+        recorder.stop();
+      });
+    }
+    return Promise.resolve(false);
   }
 
   const recording = phase === "recording";

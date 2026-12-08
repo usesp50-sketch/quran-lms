@@ -4,6 +4,7 @@ import { useAuth } from "../auth";
 import { api } from "../api";
 import ClassAlarm from "../components/ClassAlarm";
 import Icon from "../components/Icon";
+import { PageFade } from "../components/Motion";
 
 const initials = (name = "") =>
   name
@@ -202,7 +203,9 @@ export default function Layout() {
             </div>
           </header>
 
-          <Outlet />
+          <PageFade key={location.pathname}>
+            <Outlet />
+          </PageFade>
         </div>
       </main>
 

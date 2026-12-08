@@ -2,6 +2,7 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import { pool } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { JITSI_DOMAIN } from "../lib/jitsi.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -10,8 +11,6 @@ const parseId = (v) => {
   const n = Number(v);
   return Number.isInteger(n) && n > 0 ? n : null;
 };
-
-const JITSI_DOMAIN = process.env.JITSI_DOMAIN || "meet.jit.si";
 
 // Every class is exactly 30 minutes. Teachers may add 5/10/15 minutes with "Extend".
 const CLASS_MINUTES = 30;
@@ -150,6 +149,11 @@ router.post("/", requireRole("admin", "teacher"), async (req, res, next) => {
     if (!scheduledAt)
       return res.status(400).json({ error: "Please select a valid date and time." });
 
+    // Every class is fixed at 30 minutes. Extra time is only added by the
+    // teacher's Extend action during the live class.
+    if (req.body.duration_min !== undefined && Number(req.body.duration_min) !== CLASS_MINUTES)
+      return res.status(400).json({ error: "Every class is 30 minutes. Extra time can only be added during class." });
+
     const roomName = `quran-${crypto.randomBytes(5).toString("hex")}`;
 
     const [result] = await pool.query(
@@ -248,7 +252,7 @@ router.post("/:id/extend", async (req, res, next) => {
   try {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid class." });
-    if (req.user.role !== "teacher" && req.user.role !== "admin")
+    if (req.user.role !== "teacher")
       return res.status(403).json({ error: "Only the teacher can extend a class." });
 
     const cls = await loadClass(id);
@@ -372,7 +376,9 @@ router.get("/:id", async (req, res, next) => {
       return res.status(403).json({ error: "This class is not available to your account." });
 
     const windowOk = await inJoinWindow(id);
-    const canJoin = cls.status !== "cancelled" && (manager || (enrolled && windowOk));
+    // A class the teacher has already started is joinable even if it began
+    // ahead of the scheduled time.
+    const canJoin = cls.status !== "cancelled" && (manager || (enrolled && (windowOk || cls.status === "live")));
 
     let attendance = null;
     if (req.user.role === "student") {
@@ -397,7 +403,8 @@ router.get("/:id", async (req, res, next) => {
 });
 
 // update class
-router.put("/:id", async (req, res, next) => {  try {
+router.put("/:id", async (req, res, next) => {
+  try {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid class." });
 
@@ -412,6 +419,8 @@ router.put("/:id", async (req, res, next) => {  try {
       req.body.scheduled_at === undefined ? cls.scheduled_at : normalizeDate(req.body.scheduled_at);
     // Classes are 30 minutes. Extra time only comes from the teacher's Extend action.
     const duration = cls.status === "scheduled" ? CLASS_MINUTES : cls.duration_min;
+    if (req.body.duration_min !== undefined && Number(req.body.duration_min) !== duration)
+      return res.status(400).json({ error: "Class length can only be changed with the Extend action during class." });
     const requestedStatus = req.body.status === undefined ? null : normalizeStatus(req.body.status);
     if (req.body.status !== undefined && !requestedStatus)
       return res.status(400).json({ error: "Invalid status." });
@@ -500,7 +509,7 @@ router.post("/:id/join", async (req, res, next) => {
     if (!(await isEnrolled(req.user.id, cls.course_id)))
       return res.status(403).json({ error: "You are not enrolled in this course." });
 
-    if (!(await inJoinWindow(id)))
+    if (cls.status !== "live" && !(await inJoinWindow(id)))
       return res.status(400).json({ error: "The class is not live yet. You can join from 30 minutes before it starts." });
 
     await pool.query(

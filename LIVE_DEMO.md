@@ -3,7 +3,7 @@
 - URL: **https://quran-lms-chi.vercel.app**
 - Health: `GET https://quran-lms-chi.vercel.app/api/health`
 - Config: `GET https://quran-lms-chi.vercel.app/api/config`
-- Jitsi domain: `meet.jit.si`
+- Jitsi domain: `meet.element.io` (public fallback)
 - Media driver: `vercel-blob`
 
 ## Demo accounts
@@ -28,4 +28,4 @@ The production admin account is the configured `ADMIN_EMAIL` and is not publishe
 
 ## HTTPS
 
-The Vercel URL is HTTPS, so browsers allow camera, microphone, and screen capture for live classes and recording. Use `meet.jit.si` for the Jitsi domain; public servers that set a `frame-ancestors` CSP (for example `meet.ffmuc.net`) cannot be embedded.
+The Vercel URL is HTTPS, so browsers allow camera, microphone, and screen capture for live classes and recording. `meet.jit.si` no longer allows embedded meetings, so the respected fallback is `meet.element.io`; public servers that set a `frame-ancestors` CSP (for example `meet.ffmuc.net`) cannot be embedded.

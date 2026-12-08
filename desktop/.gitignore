@@ -1,0 +1,6 @@
+node_modules/
+release/
+build/icon.ico
+build/icon.png
+build/icon-256.png
+build/icon-512.png

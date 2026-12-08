@@ -1,4 +1,4 @@
-const BASE = "http://localhost:5000/api";
+const BASE = process.env.SMOKE_BASE || "http://localhost:5000/api";
 
 async function call(path, { method = "GET", body, token } = {}) {
   const res = await fetch(BASE + path, {
@@ -28,6 +28,8 @@ async function login(email, password) {
 const admin = await login("admin@quran.test", "admin123");
 const teacher = await login("teacher@quran.test", "teacher123");
 const student = await login("student@quran.test", "student123");
+const teacherMe = await call("/auth/me", { token: teacher });
+const teacherId = teacherMe.data.user.id;
 
 // teacher creates course
 const create = await call("/courses", {
@@ -162,7 +164,7 @@ check("teacher cannot see unowned course lessons", teacherSeeOther.data.lessons.
 const teacherList = await call("/courses", { token: teacher });
 check(
   "teacher list is own courses only",
-  teacherList.data.courses.every((c) => c.teacher_id === 2),
+  teacherId && teacherList.data.courses.every((c) => c.teacher_id === teacherId),
   JSON.stringify(teacherList.data.courses.map((c) => c.id))
 );
 

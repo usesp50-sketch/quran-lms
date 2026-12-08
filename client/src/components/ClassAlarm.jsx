@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import Icon from "./Icon";
@@ -131,7 +132,12 @@ export default function ClassAlarm() {
 
   return (
     <div className="alarm-overlay" role="alertdialog" aria-label="Class is starting">
-      <div className="alarm-card">
+      <motion.div
+        className="alarm-card"
+        initial={{ opacity: 0, scale: 0.94, y: 14 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: "spring", stiffness: 180, damping: 20 }}
+      >
         <div className="alarm-ring">
           <Icon name="bell" size={52} strokeWidth={1.4} />
         </div>
@@ -148,7 +154,7 @@ export default function ClassAlarm() {
             Remind me later
           </button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

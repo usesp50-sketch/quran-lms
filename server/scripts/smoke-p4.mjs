@@ -1,4 +1,4 @@
-const BASE = "http://localhost:5000/api";
+const BASE = process.env.SMOKE_BASE || "http://localhost:5000/api";
 
 async function call(path, { method = "GET", body, token, form } = {}) {
   const res = await fetch(BASE + path, {
@@ -324,8 +324,8 @@ const sub = afterSubmit.data.submission;
 check("student sees own submission", sub?.type === "audio" && Boolean(sub?.file_path));
 check("submission has no marks yet", sub?.marks === null);
 
-const audioRes = await fetch(`${BASE}/uploads/${sub.file_path}`);
-const audioBody = await audioRes.text();
+const audioRes = sub?.file_path ? await fetch(`${BASE}/uploads/${sub.file_path}`) : { status: 0 };
+const audioBody = audioRes.text ? await audioRes.text() : "";
 check("uploaded audio is served", audioRes.status === 200 && audioBody === "fake-webm-audio");
 
 // replace before grading
@@ -339,8 +339,8 @@ const replaced = await call(`/assignments/${assignmentId}/submissions`, {
 check("student can replace before grading", replaced.status === 200);
 const afterReplace = await call(`/assignments/${assignmentId}`, { token: student.token });
 const sub2 = afterReplace.data.submission;
-check("replacement changed file", sub2.file_path !== sub.file_path);
-const oldAudio = await fetch(`${BASE}/uploads/${sub.file_path}`);
+check("replacement changed file", sub2?.file_path !== sub?.file_path);
+const oldAudio = sub?.file_path ? await fetch(`${BASE}/uploads/${sub.file_path}`) : { status: 404 };
 check("old audio removed", oldAudio.status === 404);
 
 const teacherDetail2 = await call(`/assignments/${assignmentId}`, { token: teacher.token });

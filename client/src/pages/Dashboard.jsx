@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import Icon from "../components/Icon";
+import { AnimatedNumber, Item, Stagger } from "../components/Motion";
 
 const toUtcDate = (d) =>
   new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
@@ -157,8 +158,8 @@ export default function Dashboard() {
           ];
 
   return (
-    <div style={{ display: "grid", gap: 18 }}>
-      <section className="hero">
+    <Stagger style={{ display: "grid", gap: 18 }}>
+      <Item as="section" className="hero">
         <div className="hero-copy">
           <div className="hero-eyebrow">
             {user.role === "admin" ? "Academy control" : user.role === "teacher" ? "Teaching desk" : "Your learning"}
@@ -210,10 +211,10 @@ export default function Dashboard() {
             </>
           )}
         </div>
-      </section>
+      </Item>
 
       {streak && (
-        <section className="section-card streak-card">
+        <Item as="section" className="section-card streak-card">
           <div className="streak-flame">
             <Icon name="checkCircle" size={24} strokeWidth={1.7} />
           </div>
@@ -238,20 +239,20 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
-        </section>
+        </Item>
       )}
 
-      <div className="stat-row">
+      <Stagger className="stat-row" delay={0.08}>
         {stats.map(([label, value, hint], i) => (
-          <div className={`stat-tile${i === 0 ? " accent" : ""}`} key={label}>
+          <Item className={`stat-tile${i === 0 ? " accent" : ""}`} key={label}>
             <span className="k">{label}</span>
-            <b>{value}</b>
+            <AnimatedNumber value={value} />
             <span className="hint">{hint}</span>
-          </div>
+          </Item>
         ))}
-      </div>
+      </Stagger>
 
-      <section className="section-card">
+      <Item as="section" className="section-card">
         <div className="section-head">
           <h3>Next 24 hours</h3>
           <Link className="section-link" to="/classes">
@@ -272,9 +273,9 @@ export default function Dashboard() {
             No classes in the next 24 hours.
           </div>
         )}
-      </section>
+      </Item>
 
-      <section>
+      <Item as="section">
         <div className="section-head">
           <h3>Quick actions</h3>
         </div>
@@ -289,7 +290,7 @@ export default function Dashboard() {
             </Link>
           ))}
         </div>
-      </section>
-    </div>
+      </Item>
+    </Stagger>
   );
 }
