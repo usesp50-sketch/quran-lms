@@ -48,11 +48,39 @@ CREATE TABLE IF NOT EXISTS enrollments (
   CONSTRAINT fk_enroll_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- ============ DAILY CLASS ASSIGNMENTS (teacher assigns a fixed slot) ============
+-- A teacher assigns one student a course and a fixed daily time. The same slot
+-- stays until the teacher edits or stops it. Every day the server creates that
+-- day's class room automatically, rings both people and sends an in-app reminder.
+CREATE TABLE IF NOT EXISTS class_assignments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  teacher_id INT NOT NULL,
+  student_id INT NOT NULL,
+  course_id INT NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  start_time TIME NOT NULL,
+  timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
+  duration_min INT NOT NULL DEFAULT 30,
+  room_name VARCHAR(120) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_assignment_slot (teacher_id, student_id, course_id),
+  KEY idx_assignment_teacher (teacher_id),
+  KEY idx_assignment_student (student_id),
+  CONSTRAINT fk_assignment_teacher FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_assignment_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_assignment_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- ============ LIVE CLASSES (Jitsi) ============
 CREATE TABLE IF NOT EXISTS classes (
   id INT AUTO_INCREMENT PRIMARY KEY,
   course_id INT NULL,
   teacher_id INT NOT NULL,
+  assignment_id INT NULL,
+  student_id INT NULL,
+  occurrence_date DATE NULL,
   title VARCHAR(180) NOT NULL,
   type ENUM('one_on_one','batch') NOT NULL DEFAULT 'batch',
   scheduled_at DATETIME NOT NULL,
@@ -60,8 +88,12 @@ CREATE TABLE IF NOT EXISTS classes (
   room_name VARCHAR(120) NOT NULL,
   status ENUM('scheduled','live','ended','cancelled') NOT NULL DEFAULT 'scheduled',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_assignment_occurrence (assignment_id, occurrence_date),
+  KEY idx_class_student (student_id),
   CONSTRAINT fk_class_course FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE SET NULL,
-  CONSTRAINT fk_class_teacher FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE
+  CONSTRAINT fk_class_teacher FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_class_assignment FOREIGN KEY (assignment_id) REFERENCES class_assignments(id) ON DELETE SET NULL,
+  CONSTRAINT fk_class_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS attendance (
@@ -258,15 +290,19 @@ CREATE TABLE IF NOT EXISTS conversation_members (
 CREATE TABLE IF NOT EXISTS messages (
   id INT AUTO_INCREMENT PRIMARY KEY,
   conversation_id INT NOT NULL,
-  sender_id INT NOT NULL,
+  sender_id INT NULL,
+  kind ENUM('message','class_reminder') NOT NULL DEFAULT 'message',
+  class_id INT NULL,
   body TEXT NULL,
   attachment_url VARCHAR(500) NULL,
   attachment_name VARCHAR(180) NULL,
   attachment_type VARCHAR(30) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   KEY idx_msg_conv (conversation_id, id),
+  UNIQUE KEY uq_class_reminder (class_id, kind),
   CONSTRAINT fk_msg_conv FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
-  CONSTRAINT fk_msg_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
+  CONSTRAINT fk_msg_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_msg_class FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ============ QURAN RECITATION CHECKING ============

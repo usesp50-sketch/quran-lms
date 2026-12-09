@@ -146,7 +146,7 @@ export default function Dashboard() {
       : user.role === "teacher"
         ? [
             ["/students", "users", "My students", "Profiles and progress"],
-            ["/classes/new", "plus", "Schedule class", "30-minute slot"],
+            ["/classes/new", "plus", "Assign class", "Fixed daily slot"],
             ["/admin/enrollments", "folder", "Enrollments", "Approve requests"],
             ["/recordings", "playSquare", "Recordings", "Saved classes"],
           ]
@@ -169,7 +169,7 @@ export default function Dashboard() {
             {next
               ? `Your next class is ${next.title} at ${fmtTime(next.scheduled_at)}.`
               : user.role === "teacher"
-                ? "No class in the next 24 hours. Schedule one or review your students."
+                ? "No class in the next 24 hours. Assign a daily class or review your students."
                 : "No class in the next 24 hours. Keep your streak going with homework and tilawat."}
           </p>
           <div className="hero-actions">
@@ -179,7 +179,7 @@ export default function Dashboard() {
               </Link>
             ) : (
               <Link className="btn on-dark" to={user.role === "student" ? "/classes" : "/classes/new"}>
-                {user.role === "student" ? "Browse classes" : "Schedule a class"}
+                {user.role === "student" ? "Browse classes" : "Assign a class"}
               </Link>
             )}
             <Link

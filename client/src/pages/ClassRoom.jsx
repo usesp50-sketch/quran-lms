@@ -52,13 +52,12 @@ export default function ClassRoom() {
   const [reschedule, setReschedule] = useState(null);
   const [extendPrompt, setExtendPrompt] = useState(false);
   const [extending, setExtending] = useState(false);
-  const [startingClass, setStartingClass] = useState(false);
-  const [roomStarted, setRoomStarted] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const joinedRef = useRef(false);
   const recorderRef = useRef(null);
   const recorderCardRef = useRef(null);
   const extendAskedRef = useRef(false);
+  const autoRecTriedRef = useRef(false);
 
   async function load() {
     try {
@@ -87,10 +86,9 @@ export default function ClassRoom() {
   }, [id]);
 
   useEffect(() => {
-    setRoomStarted(false);
-    setStartingClass(false);
     setConfirmEnd(false);
     extendAskedRef.current = false;
+    autoRecTriedRef.current = false;
     setExtendPrompt(false);
   }, [id]);
 
@@ -142,6 +140,29 @@ export default function ClassRoom() {
     return () => clearInterval(timer);
   }, [data, user.role, user.id]);
 
+  // Recording starts automatically when the teacher joins from the class ring
+  // (the click keeps browser activation). If the browser blocks screen share,
+  // the recorder card still offers a one-click start and never blocks the class.
+  useEffect(() => {
+    const cls = data?.class;
+    if (!cls || user.role !== "teacher" || cls.teacher_id !== user.id || autoRecTriedRef.current) return undefined;
+    if (["ended", "cancelled"].includes(cls.status)) return undefined;
+    const startMs = toUtcDate(cls.scheduled_at).getTime();
+    const now = Date.now();
+    if (now < startMs - 30 * 60000 || now > startMs + cls.duration_min * 60000) return undefined;
+    if (!navigator.userActivation?.isActive) return undefined;
+    autoRecTriedRef.current = true;
+    const timer = setTimeout(() => {
+      try {
+        recorderRef.current?.start?.();
+      } catch {
+        // The recorder card shows the fallback.
+      }
+    }, 900);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, user.role, user.id]);
+
   async function mark(studentId, status) {
     setBusyStudent(studentId);
     try {
@@ -160,9 +181,7 @@ export default function ClassRoom() {
 
   const c = data.class;
   const isManager = user.role === "admin" || (user.role === "teacher" && c.teacher_id === user.id);
-  const classTeacher = user.role === "teacher" && c.teacher_id === user.id;
   const ended = c.status === "ended";
-  const showStartGate = classTeacher && c.status === "scheduled" && !roomStarted;
   const canSeeRoom =
     data.jitsiDomain && c.room_name && (isManager || data.attendance || data.canJoin);
   const showFrame = canSeeRoom && !ended;
@@ -177,28 +196,6 @@ export default function ClassRoom() {
         // A failed status update must not interrupt the class
       }
     }
-  }
-
-  async function startClassAndRecord() {
-    setError("");
-    setStartingClass(true);
-    try {
-      const started = recorderRef.current ? await recorderRef.current.start() : false;
-      if (!started) {
-        setError(
-          "Recording did not start. Allow screen share and microphone, or choose “Join without recording” if you cannot record today."
-        );
-        return;
-      }
-      setRoomStarted(true);
-    } finally {
-      setStartingClass(false);
-    }
-  }
-
-  function joinWithoutRecording() {
-    setError("");
-    setRoomStarted(true);
   }
 
   async function endClass() {
@@ -347,11 +344,6 @@ export default function ClassRoom() {
               )}
             </button>
           )}
-          {isManager && (
-            <Link className="btn light" to={`/classes/${c.id}/edit`}>
-              Edit
-            </Link>
-          )}
         </div>
       </div>
 
@@ -390,30 +382,7 @@ export default function ClassRoom() {
       {canSeeRoom && (
         <div className={`class-room${theater ? " theater" : ""}`}>
           <div className="room-frame">
-            {showStartGate ? (
-              <div className="room-state">
-                <span className="room-state-icon">
-                  <Icon name="monitor" size={28} strokeWidth={1.6} />
-                </span>
-                <h3>Start class and recording</h3>
-                <p className="muted small">
-                  This class is recorded from the start and saved automatically when you end it. Chrome will ask you
-                  to choose a screen or tab, so tick <b>Share system audio</b> and allow the microphone.
-                </p>
-                <div className="btn-row">
-                  <button className="btn" disabled={startingClass} onClick={startClassAndRecord}>
-                    {startingClass ? "Starting…" : "Start class & record"}
-                  </button>
-                  <button className="btn light" disabled={startingClass} onClick={joinWithoutRecording}>
-                    Join without recording
-                  </button>
-                </div>
-                <p className="muted small" style={{ marginBottom: 0 }}>
-                  Recording is required for the academy archive. If the browser blocks screen sharing, use “Record in a
-                  new tab” from the recorder card after joining.
-                </p>
-              </div>
-            ) : ended ? (
+            {ended ? (
               <div className="room-state">
                 <span className="room-state-icon">
                   <Icon name="checkCircle" size={28} strokeWidth={1.6} />
@@ -504,6 +473,12 @@ export default function ClassRoom() {
                 <span>Teacher</span>
                 <b>{c.teacher_name}</b>
               </div>
+              {c.student_id && data.class.student_name && (
+                <div className="kv">
+                  <span>Student</span>
+                  <b>{data.class.student_name}</b>
+                </div>
+              )}
               <div className="kv">
                 <span>Room</span>
                 <b className="small">{c.room_name}</b>

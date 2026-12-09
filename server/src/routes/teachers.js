@@ -22,11 +22,11 @@ async function studentDayKeys(studentId, teacherId = null) {
     `SELECT DATE(cl.scheduled_at) AS d
      FROM classes cl
      JOIN enrollments e ON e.course_id = cl.course_id AND e.student_id = ? AND e.status = 'active'
-     WHERE cl.status = 'ended'${scope}
+     WHERE cl.status = 'ended' AND (cl.student_id IS NULL OR cl.student_id = ?)${scope}
      GROUP BY DATE(cl.scheduled_at)
      ORDER BY d DESC
      LIMIT 400`,
-    params
+    [studentId, studentId, ...params.slice(1)]
   );
   return rows.map((r) => dayKey(r.d));
 }
@@ -52,6 +52,7 @@ router.get("/students", async (req, res, next) => {
     const listSql = isAdmin
       ? `SELECT u.id, u.name, u.email, u.phone, u.status, u.created_at,
                 COUNT(DISTINCT e.course_id) AS course_count,
+                GROUP_CONCAT(DISTINCT e.course_id) AS course_ids,
                 GROUP_CONCAT(DISTINCT c.title ORDER BY c.title SEPARATOR ' · ') AS courses
          FROM users u
          JOIN enrollments e ON e.student_id = u.id AND e.status = 'active'
@@ -61,6 +62,7 @@ router.get("/students", async (req, res, next) => {
          ORDER BY u.name`
       : `SELECT u.id, u.name, u.email, u.phone, u.status, u.created_at,
                 COUNT(DISTINCT e.course_id) AS course_count,
+                GROUP_CONCAT(DISTINCT e.course_id) AS course_ids,
                 GROUP_CONCAT(DISTINCT c.title ORDER BY c.title SEPARATOR ' · ') AS courses
          FROM users u
          JOIN enrollments e ON e.student_id = u.id AND e.status = 'active'
@@ -91,7 +93,7 @@ router.get("/students", async (req, res, next) => {
        FROM classes cl
        JOIN courses c ON c.id = cl.course_id
        JOIN enrollments e ON e.course_id = cl.course_id AND e.status = 'active'
-       WHERE cl.status = 'ended'${scopeSql}
+       WHERE cl.status = 'ended' AND (cl.student_id IS NULL OR cl.student_id = e.student_id)${scopeSql}
        GROUP BY e.student_id`,
       scopeParams
     );
@@ -101,7 +103,7 @@ router.get("/students", async (req, res, next) => {
        FROM classes cl
        JOIN courses c ON c.id = cl.course_id
        JOIN enrollments e ON e.course_id = cl.course_id AND e.status = 'active'
-       WHERE cl.status = 'ended'${scopeSql}
+       WHERE cl.status = 'ended' AND (cl.student_id IS NULL OR cl.student_id = e.student_id)${scopeSql}
        GROUP BY e.student_id, DATE(cl.scheduled_at)
        ORDER BY d DESC`,
       scopeParams
@@ -175,10 +177,10 @@ router.get("/students/:id", async (req, res, next) => {
        LEFT JOIN users u ON u.id = cl.teacher_id
        JOIN enrollments e ON e.course_id = cl.course_id AND e.student_id = ? AND e.status = 'active'
        LEFT JOIN attendance a ON a.class_id = cl.id AND a.student_id = ?
-       WHERE cl.status <> 'cancelled'${scope}
+       WHERE cl.status <> 'cancelled' AND (cl.student_id IS NULL OR cl.student_id = ?)${scope}
        ORDER BY cl.scheduled_at DESC
        LIMIT 30`,
-      [studentId, studentId, ...scopeParams]
+      [studentId, studentId, studentId, ...scopeParams]
     );
 
     const [assignments] = await pool.query(
@@ -216,8 +218,8 @@ router.get("/students/:id", async (req, res, next) => {
        JOIN courses c ON c.id = cl.course_id
        JOIN enrollments e ON e.course_id = cl.course_id AND e.student_id = ? AND e.status = 'active'
        LEFT JOIN attendance a ON a.class_id = cl.id AND a.student_id = ?
-       WHERE cl.status = 'ended'${scope}`,
-      [studentId, studentId, ...scopeParams]
+       WHERE cl.status = 'ended' AND (cl.student_id IS NULL OR cl.student_id = ?)${scope}`,
+      [studentId, studentId, studentId, ...scopeParams]
     );
 
     const dayKeys = await studentDayKeys(studentId, isAdmin ? null : teacherId);

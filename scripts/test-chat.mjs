@@ -19,7 +19,7 @@ async function login(email, password) {
   return r.data.token;
 }
 
-const admin = await login("usesp50@gmail.com", "mccEHImZpbD3tZAD");
+const admin = await login("admin@quran.test", "admin123");
 const teacher = await login("teacher@quran.test", "teacher123");
 const student = await login("student@quran.test", "student123");
 const otherStudent = await login("fatima@quran.test", "student123");

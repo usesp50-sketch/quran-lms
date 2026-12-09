@@ -69,7 +69,7 @@ router.get("/conversations", async (req, res, next) => {
               (SELECT m.created_at FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_at,
               (SELECT m.sender_id FROM messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_sender_id,
               (SELECT COUNT(*) FROM messages m
-                WHERE m.conversation_id = c.id AND m.sender_id <> ?
+                WHERE m.conversation_id = c.id AND (m.sender_id IS NULL OR m.sender_id <> ?)
                   AND (cm.last_read_at IS NULL OR m.created_at > cm.last_read_at)) AS unread,
               (SELECT u.name FROM conversation_members om
                 JOIN users u ON u.id = om.user_id
@@ -283,9 +283,9 @@ router.get("/conversations/:id/messages", async (req, res, next) => {
     if (!(await memberOf(id, req.user.id))) return res.status(404).json({ error: "Conversation not found." });
 
     const [rows] = await pool.query(
-      `SELECT m.id, m.body, m.attachment_url, m.attachment_name, m.attachment_type,
+      `SELECT m.id, m.body, m.kind, m.class_id, m.attachment_url, m.attachment_name, m.attachment_type,
               m.created_at, m.sender_id, u.name AS sender_name, u.role AS sender_role
-       FROM messages m JOIN users u ON u.id = m.sender_id
+       FROM messages m LEFT JOIN users u ON u.id = m.sender_id
        WHERE m.conversation_id = ?
        ORDER BY m.id DESC LIMIT 150`,
       [id]

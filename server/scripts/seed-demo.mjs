@@ -56,6 +56,7 @@ try {
 
     await conn.query("DELETE FROM fee_payments WHERE invoice_id IN (SELECT id FROM fee_invoices WHERE student_id IN (?))", [ids]);
     await conn.query("DELETE FROM fee_invoices WHERE student_id IN (?)", [ids]);
+    await conn.query("DELETE FROM class_assignments WHERE teacher_id IN (?) OR student_id IN (?)", [ids, ids]);
     await conn.query("DELETE FROM submissions WHERE student_id IN (?)", [ids]);
     await conn.query("DELETE FROM attendance WHERE student_id IN (?)", [ids]);
     await conn.query("DELETE FROM class_reschedule_requests WHERE student_id IN (?)", [ids]);
@@ -185,7 +186,49 @@ try {
     }
   }
 
-  // ---------- upcoming classes ----------
+  // ---------- fixed daily class assignments ----------
+  // Each active student gets a course and a fixed daily time. The server
+  // materialises the same slot every day; nothing is started manually.
+  const addDailyAssignment = async (teacher, student, course, title, when, type = "one_on_one") => {
+    const startTime = sqlDate(when).slice(11, 19);
+    const occurrence = sqlDate(when).slice(0, 10);
+    const room = `demo-daily-${Date.now()}-${Math.floor(Math.random() * 9999)}`;
+    const [a] = await conn.query(
+      `INSERT INTO class_assignments
+         (teacher_id, student_id, course_id, title, start_time, timezone, duration_min, room_name)
+       VALUES (?, ?, ?, ?, ?, 'Asia/Karachi', 30, ?)`,
+      [teacher, student, course, title, startTime, room]
+    );
+    const [cl] = await conn.query(
+      `INSERT INTO classes
+         (course_id, teacher_id, assignment_id, student_id, occurrence_date, title, type,
+          scheduled_at, duration_min, room_name, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 30, ?, 'scheduled')`,
+      [course, teacher, a.insertId, student, occurrence, title, type, sqlDate(when), `${room}-${occurrence.replace(/-/g, "")}`]
+    );
+    return { assignmentId: a.insertId, classId: cl.insertId };
+  };
+
+  const nextDemoStart = new Date(Date.now() + 10 * 60000);
+  const nextDemo = (
+    await addDailyAssignment(
+      teacher1,
+      demo,
+      nazira,
+      "Nazira — Daily Recitation",
+      nextDemoStart,
+      "one_on_one"
+    )
+  ).classId;
+
+  await addDailyAssignment(teacher1, demo, tajweed, "Tajweed — Daily Practice", hoursFromNow(26));
+  await addDailyAssignment(teacher1, fatima, nazira, "Nazira — Daily Recitation", hoursFromNow(27));
+  await addDailyAssignment(teacher2, fatima, hifz, "Hifz — Daily Revision", hoursFromNow(28));
+  await addDailyAssignment(teacher1, hamza, nazira, "Nazira — Daily Recitation", hoursFromNow(29));
+  await addDailyAssignment(teacher2, zainab, hifz, "Hifz — Daily Revision", hoursFromNow(30));
+  await addDailyAssignment(teacher1, yusuf, tajweed, "Tajweed — Daily Practice", hoursFromNow(31));
+
+  // A legacy one-off class is kept for the reschedule-request demo.
   const addUpcoming = async (course, teacher, title, when, type = "batch") => {
     const [r] = await conn.query(
       `INSERT INTO classes (course_id, teacher_id, title, type, scheduled_at, duration_min, room_name, status)
@@ -194,18 +237,7 @@ try {
     );
     return r.insertId;
   };
-
-  const nextDemo = await addUpcoming(
-    nazira,
-    teacher1,
-    "Nazira — Daily Recitation",
-    new Date(Date.now() + 10 * 60000),
-    "one_on_one"
-  );
-  await addUpcoming(tajweed, teacher1, "Tajweed — Madd Practice", hoursFromNow(26));
   const rescheduleTarget = await addUpcoming(nazira, teacher1, "Nazira — Weekly Assessment", hoursFromNow(50));
-  await addUpcoming(hifz, teacher2, "Hifz — New Lesson", hoursFromNow(28));
-  await addUpcoming(tajweed, teacher1, "Tajweed — Noon & Meem", hoursFromNow(72));
 
   // ---------- reschedule request ----------
   await conn.query(

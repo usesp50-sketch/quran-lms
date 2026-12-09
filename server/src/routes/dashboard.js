@@ -2,6 +2,7 @@ import { Router } from "express";
 import { pool } from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
 import { buildStreak, dayKey } from "../lib/streak.js";
+import { tickClassSchedule } from "../lib/class-schedule.js";
 
 const router = Router();
 
@@ -11,7 +12,7 @@ const count = async (sql, params = []) => {
 };
 
 const UPCOMING_SELECT = `SELECT cl.id, cl.title, cl.scheduled_at, cl.duration_min, cl.room_name, cl.type, cl.status,
-       cl.course_id, c.title AS course_title, u.name AS teacher_name
+       cl.course_id, cl.assignment_id, cl.student_id, c.title AS course_title, u.name AS teacher_name
 FROM classes cl
 LEFT JOIN courses c ON c.id = cl.course_id
 LEFT JOIN users u ON u.id = cl.teacher_id`;
@@ -24,6 +25,7 @@ const UPCOMING_WHERE = `cl.status IN ('scheduled','live')
 router.get("/", requireAuth, async (req, res, next) => {
   try {
     const { id, role } = req.user;
+    await tickClassSchedule();
 
     if (role === "admin") {
       const [students, teachers, pendingUsers, courses, activeNow] = await Promise.all([
@@ -105,8 +107,8 @@ router.get("/", requireAuth, async (req, res, next) => {
       count(
         `SELECT COUNT(*) c FROM classes cl
          JOIN enrollments e ON e.course_id = cl.course_id AND e.student_id = ? AND e.status = 'active'
-         WHERE cl.status = 'ended'`,
-        [id]
+         WHERE cl.status = 'ended' AND (cl.student_id IS NULL OR cl.student_id = ?)`,
+        [id, id]
       ),
     ]);
 
@@ -114,17 +116,18 @@ router.get("/", requireAuth, async (req, res, next) => {
       `${UPCOMING_SELECT}
        JOIN enrollments e ON e.course_id = cl.course_id AND e.student_id = ? AND e.status = 'active'
        WHERE ${UPCOMING_WHERE}
+         AND (cl.student_id IS NULL OR cl.student_id = ?)
        ORDER BY cl.scheduled_at ASC LIMIT 8`,
-      [id]
+      [id, id]
     );
 
     const [dayRows] = await pool.query(
       `SELECT DATE(cl.scheduled_at) AS d
        FROM classes cl
        JOIN enrollments e ON e.course_id = cl.course_id AND e.student_id = ? AND e.status = 'active'
-       WHERE cl.status = 'ended'
+       WHERE cl.status = 'ended' AND (cl.student_id IS NULL OR cl.student_id = ?)
        GROUP BY DATE(cl.scheduled_at) ORDER BY d DESC LIMIT 400`,
-      [id]
+      [id, id]
     );
 
     const [[attendance]] = await pool.query(
@@ -132,8 +135,8 @@ router.get("/", requireAuth, async (req, res, next) => {
        FROM classes cl
        JOIN enrollments e ON e.course_id = cl.course_id AND e.student_id = ? AND e.status = 'active'
        LEFT JOIN attendance a ON a.class_id = cl.id AND a.student_id = ?
-       WHERE cl.status = 'ended'`,
-      [id, id]
+       WHERE cl.status = 'ended' AND (cl.student_id IS NULL OR cl.student_id = ?)`,
+      [id, id, id]
     );
 
     const streak = buildStreak(dayRows.map((r) => dayKey(r.d)));

@@ -16,8 +16,8 @@ const initials = (name = "") =>
 
 const PAGE_TITLES = [
   [/^\/$/, "Home"],
-  [/^\/classes\/new$/, "Schedule class"],
-  [/^\/classes\/[^/]+\/edit$/, "Edit class"],
+  [/^\/classes\/new$/, "Assign daily class"],
+  [/^\/class-assignments\/[^/]+\/edit$/, "Edit daily class"],
   [/^\/classes\/[^/]+$/, "Class room"],
   [/^\/classes$/, "Classes"],
   [/^\/students\/[^/]+$/, "Student profile"],
@@ -46,6 +46,8 @@ function titleFor(path) {
 function parentFor(path) {
   if (path === "/profile") return "/";
   if (path === "/admin/enrollments") return "/more";
+  if (path === "/classes/new") return "/classes";
+  if (path.startsWith("/class-assignments/")) return "/classes";
   for (const section of ["courses", "recordings", "quizzes", "assignments", "exams"]) {
     if (path === `/${section}`) return "/more";
     if (path.startsWith(`/${section}/`)) return `/${section}`;
@@ -217,7 +219,7 @@ export default function Layout() {
       </aside>
 
       <main className="app-main">
-        <div className="app-wrap">
+        <div className={`app-wrap${path === "/messages" ? " app-wrap-flush" : ""}`}>
           <header className="app-topbar">
             <div className="app-title-block">
               {showBack && (

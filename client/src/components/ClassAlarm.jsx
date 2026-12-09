@@ -94,7 +94,7 @@ export default function ClassAlarm() {
     if ("Notification" in window) {
       if (Notification.permission === "granted") {
         try {
-          new Notification("Class time", {
+          new Notification("Daily class time", {
             body: `${active.title} is starting now.`,
             tag: `qlms-class-${active.id}`,
           });
@@ -141,7 +141,7 @@ export default function ClassAlarm() {
         <div className="alarm-ring">
           <Icon name="bell" size={52} strokeWidth={1.4} />
         </div>
-        <small>Class time</small>
+        <small>Daily class time</small>
         <h2>{active.title}</h2>
         <p>
           {active.course_title || "Quran class"} · {time} · 30 minutes

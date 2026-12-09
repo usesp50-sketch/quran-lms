@@ -48,6 +48,7 @@ export default function Messages() {
   const [linkUrl, setLinkUrl] = useState("");
   const [linkName, setLinkName] = useState("");
   const endRef = useRef(null);
+  const appRef = useRef(null);
 
   const active = useMemo(
     () => conversations.find((c) => c.id === activeId) || null,
@@ -102,6 +103,25 @@ export default function Messages() {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
+  // Fill the app viewport under the topbar, above the mobile bottom nav.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+    const fit = () => {
+      const el = appRef.current;
+      if (!el) return;
+      const topbar = document.querySelector(".app-topbar");
+      const gap = topbar ? parseFloat(getComputedStyle(topbar).marginBottom) || 0 : 0;
+      const top = topbar ? topbar.getBoundingClientRect().bottom + gap : 0;
+      const nav = document.querySelector(".bottom-nav");
+      const navH =
+        nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect().height : 0;
+      el.style.height = `${Math.max(340, Math.round(window.innerHeight - top - navH - 6))}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+
   function openConversation(id) {
     setActiveId(id);
     setMessages([]);
@@ -109,6 +129,14 @@ export default function Messages() {
     setNotice("");
     setShowManage(false);
     setShowLink(false);
+  }
+
+  function openNew(mode) {
+    setNewMode(mode || (user.role === "teacher" ? "group" : "direct"));
+    setGroupTitle("");
+    setSelected([]);
+    setError("");
+    setShowNew(true);
   }
 
   async function startDirect(contactId) {
@@ -241,74 +269,83 @@ export default function Messages() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h2>Messages</h2>
-          <p>
-            {user.role === "teacher"
-              ? "Create groups for your students, or message a student directly. You are the group admin."
-              : "Message your teacher directly. Student-to-student messaging is not allowed."}
-          </p>
-        </div>
-        <button className="btn" onClick={() => setShowNew(true)}>
-          <Icon name={user.role === "teacher" ? "plus" : "chat"} size={15} style={{ marginRight: 7, verticalAlign: "-2px" }} />
-          {user.role === "teacher" ? "New group" : "Message teacher"}
-        </button>
-      </div>
+      <div className="messages-app" ref={appRef}>
+        {error && <div className="alert chat-alert">{error}</div>}
+        {notice && <div className="alert info chat-alert">{notice}</div>}
 
-      {error && <div className="alert">{error}</div>}
-      {notice && <div className="alert info">{notice}</div>}
-
-      <div className={`chat-shell${activeId ? " has-active" : ""}`}>
-        <aside className="chat-list">
-          <div className="chat-list-head">
-            <b>Conversations</b>
-            <span className="pill">{conversations.length}</span>
-          </div>
-          {loading ? (
-            <div className="chat-empty">Loading conversations…</div>
-          ) : conversations.length === 0 ? (
-            <div className="chat-empty">
-              <Icon name="chat" size={26} />
-              <b>No conversations yet</b>
-              <span>
-                {user.role === "teacher"
-                  ? "Create a group for your students or start a direct message."
-                  : "Start a direct message with your teacher."}
-              </span>
+        <div className={`chat-shell${activeId ? " has-active" : ""}`}>
+          <aside className="chat-list">
+            <div className="chat-list-head">
+              <div className="chat-list-head-top">
+                <b>Conversations</b>
+                <span className="pill">{conversations.length}</span>
+              </div>
+              <div className="chat-list-actions">
+                {user.role === "teacher" ? (
+                  <>
+                    <button className="chat-action" onClick={() => openNew("direct")}>
+                      <Icon name="chat" size={14} />
+                      New chat
+                    </button>
+                    <button className="chat-action solid" onClick={() => openNew("group")}>
+                      <Icon name="plus" size={14} />
+                      New group
+                    </button>
+                  </>
+                ) : (
+                  <button className="chat-action solid" onClick={() => openNew("direct")}>
+                    <Icon name="chat" size={14} />
+                    Message teacher
+                  </button>
+                )}
+              </div>
             </div>
-          ) : (
-            conversations.map((c) => (
-              <button
-                key={c.id}
-                className={`chat-item${c.id === activeId ? " active" : ""}`}
-                onClick={() => openConversation(c.id)}
-              >
-                <span className={`chat-avatar${c.type === "group" ? " group" : ""}`}>
-                  {c.type === "group" ? (
-                    <Icon name="users" size={18} />
-                  ) : (
-                    initials(c.peer_name)
-                  )}
-                </span>
-                <span className="chat-item-body">
-                  <span className="chat-item-top">
-                    <b>{titleFor(c)}</b>
-                    <small>{fmtWhen(c.last_at || c.created_at)}</small>
+            <div className="chat-list-scroll">
+              {loading ? (
+                <div className="chat-empty">Loading conversations…</div>
+              ) : conversations.length === 0 ? (
+                <div className="chat-empty">
+                  <Icon name="chat" size={26} />
+                  <b>No conversations yet</b>
+                  <span>
+                    {user.role === "teacher"
+                      ? "Start a chat with a student or create a group."
+                      : "Start a direct message with your teacher."}
                   </span>
-                  <span className="chat-item-sub">
-                    <span>
-                      {c.last_body || (c.last_attachment ? "Shared a link" : "No messages yet")}
+                </div>
+              ) : (
+                conversations.map((c) => (
+                  <button
+                    key={c.id}
+                    className={`chat-item${c.id === activeId ? " active" : ""}`}
+                    onClick={() => openConversation(c.id)}
+                  >
+                    <span className={`chat-avatar${c.type === "group" ? " group" : ""}`}>
+                      {c.type === "group" ? (
+                        <Icon name="users" size={18} />
+                      ) : (
+                        initials(c.peer_name)
+                      )}
                     </span>
-                    {c.unread > 0 && <span className="unread">{c.unread}</span>}
-                  </span>
-                </span>
-              </button>
-            ))
-          )}
-        </aside>
+                    <span className="chat-item-body">
+                      <span className="chat-item-top">
+                        <b>{titleFor(c)}</b>
+                        <small>{fmtWhen(c.last_at || c.created_at)}</small>
+                      </span>
+                      <span className="chat-item-sub">
+                        <span>
+                          {c.last_body || (c.last_attachment ? "Shared a link" : "No messages yet")}
+                        </span>
+                        {c.unread > 0 && <span className="unread">{c.unread}</span>}
+                      </span>
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </aside>
 
-        <section className="chat-thread">
+          <section className="chat-thread">
           {!active ? (
             <div className="chat-empty thread-empty">
               <Icon name="chat" size={30} />
@@ -350,11 +387,12 @@ export default function Messages() {
                 ) : (
                   messages.map((m) => {
                     const mine = m.sender_id === user.id;
+                    const system = m.kind === "class_reminder" || !m.sender_id;
                     return (
-                      <div key={m.id} className={`bubble-row${mine ? " mine" : ""}`}>
-                        <div className={`bubble${mine ? " mine" : ""}`}>
-                          {!mine && active.type === "group" && (
-                            <span className="bubble-name">{m.sender_name}</span>
+                      <div key={m.id} className={`bubble-row${mine ? " mine" : ""}${system ? " system" : ""}`}>
+                        <div className={`bubble${mine ? " mine" : ""}${system ? " system" : ""}`}>
+                          {!mine && (active.type === "group" || system) && (
+                            <span className="bubble-name">{system ? "Academy" : m.sender_name}</span>
                           )}
                           {m.body && <p>{m.body}</p>}
                           {m.attachment_url && (
@@ -425,7 +463,8 @@ export default function Messages() {
               </form>
             </>
           )}
-        </section>
+          </section>
+        </div>
       </div>
 
       {showNew && (

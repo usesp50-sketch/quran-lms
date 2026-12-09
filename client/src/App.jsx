@@ -13,7 +13,7 @@ import CourseForm from "./pages/CourseForm";
 import CourseDetail from "./pages/CourseDetail";
 import Enrollments from "./pages/Enrollments";
 import Classes from "./pages/Classes";
-import ClassForm from "./pages/ClassForm";
+import ClassAssignmentForm from "./pages/ClassAssignmentForm";
 import ClassRoom from "./pages/ClassRoom";
 import RecordWindow from "./pages/RecordWindow";
 import Recordings from "./pages/Recordings";
@@ -61,6 +61,11 @@ function ChatOnly() {
   );
 }
 
+function TeacherOnly() {
+  const { user } = useAuth();
+  return user?.role === "teacher" ? <Outlet /> : <Navigate to="/classes" replace />;
+}
+
 export default function App() {
   if (isNativeShell() && !getServerBase()) return <Connect />;
 
@@ -89,8 +94,6 @@ export default function App() {
             <Route path="/courses/new" element={<CourseForm />} />
             <Route path="/courses/:id/edit" element={<CourseForm />} />
             <Route path="/admin/enrollments" element={<Enrollments />} />
-            <Route path="/classes/new" element={<ClassForm />} />
-            <Route path="/classes/:id/edit" element={<ClassForm />} />
             <Route path="/recordings/new" element={<RecordingForm />} />
             <Route path="/recordings/:id/edit" element={<RecordingForm />} />
             <Route path="/quizzes/new" element={<QuizForm />} />
@@ -99,6 +102,11 @@ export default function App() {
             <Route path="/assignments/:id/edit" element={<AssignmentForm />} />
             <Route path="/exams/new" element={<ExamForm />} />
             <Route path="/exams/:id/edit" element={<ExamForm />} />
+          </Route>
+
+          <Route element={<TeacherOnly />}>
+            <Route path="/classes/new" element={<ClassAssignmentForm />} />
+            <Route path="/class-assignments/:id/edit" element={<ClassAssignmentForm />} />
           </Route>
 
           <Route path="/classes" element={<Classes />} />

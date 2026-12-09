@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { pool } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { JITSI_DOMAIN } from "../lib/jitsi.js";
+import { tickClassSchedule } from "../lib/class-schedule.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -43,10 +44,11 @@ function normalizeDate(value) {
 async function loadClass(id) {
   const [rows] = await pool.query(
     `SELECT cl.*, c.title AS course_title, c.teacher_id AS course_teacher_id,
-            u.name AS teacher_name
+            u.name AS teacher_name, s.name AS student_name
      FROM classes cl
      LEFT JOIN courses c ON c.id = cl.course_id
      LEFT JOIN users u ON u.id = cl.teacher_id
+     LEFT JOIN users s ON s.id = cl.student_id
      WHERE cl.id = ? LIMIT 1`,
     [id]
   );
@@ -79,12 +81,15 @@ async function inJoinWindow(classId) {
 router.get("/", async (req, res, next) => {
   try {
     const { id, role } = req.user;
+    // Create today's daily-class rooms and reminders before listing.
+    await tickClassSchedule();
     let sql;
     const params = [];
 
     if (role === "student") {
       sql = `SELECT cl.id, cl.title, cl.type, cl.scheduled_at, cl.duration_min, cl.room_name, cl.status,
-                    cl.course_id, c.title AS course_title, u.name AS teacher_name,
+                    cl.course_id, cl.assignment_id, cl.student_id,
+                    c.title AS course_title, u.name AS teacher_name,
                     a.status AS attendance_status, a.joined_at,
                     (SELECT r.status FROM class_reschedule_requests r
                       WHERE r.class_id = cl.id AND r.student_id = ? ORDER BY r.id DESC LIMIT 1) AS reschedule_status,
@@ -95,20 +100,25 @@ router.get("/", async (req, res, next) => {
              LEFT JOIN users u ON u.id = cl.teacher_id
              LEFT JOIN attendance a ON a.class_id = cl.id AND a.student_id = ?
              WHERE cl.status <> 'cancelled'
+               AND (cl.student_id IS NULL OR cl.student_id = ?)
              ORDER BY cl.scheduled_at DESC
              LIMIT 200`;
-      params.push(id, id, id);
+      params.push(id, id, id, id);
     } else {
       const scope = role === "teacher" ? "WHERE cl.teacher_id = ?" : "";
       if (scope) params.push(id);
       sql = `SELECT cl.id, cl.title, cl.type, cl.scheduled_at, cl.duration_min, cl.room_name, cl.status,
-                    cl.course_id, c.title AS course_title, u.name AS teacher_name,
-                    (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = cl.course_id AND e.status = 'active') AS enrolled_count,
+                    cl.course_id, cl.assignment_id, cl.student_id,
+                    c.title AS course_title, u.name AS teacher_name, s.name AS student_name,
+                    (SELECT COUNT(*) FROM enrollments e
+                      WHERE e.course_id = cl.course_id AND e.status = 'active'
+                        AND (cl.student_id IS NULL OR e.student_id = cl.student_id)) AS enrolled_count,
                     (SELECT COUNT(*) FROM attendance a WHERE a.class_id = cl.id AND a.status = 'present') AS present_count,
                     (NOW() BETWEEN cl.scheduled_at AND DATE_ADD(cl.scheduled_at, INTERVAL cl.duration_min MINUTE)) AS is_live
              FROM classes cl
              LEFT JOIN courses c ON c.id = cl.course_id
              LEFT JOIN users u ON u.id = cl.teacher_id
+             LEFT JOIN users s ON s.id = cl.student_id
              ${scope}
              ORDER BY cl.scheduled_at DESC
              LIMIT 200`;
@@ -227,6 +237,8 @@ router.patch("/reschedule/:requestId", requireRole("admin", "teacher"), async (r
         row.requested_time,
         row.class_id,
       ]);
+      // The old reminder now shows the wrong time; regenerate it near the new one.
+      await pool.query("DELETE FROM messages WHERE class_id = ? AND kind = 'class_reminder'", [row.class_id]);
       await pool.query(
         "UPDATE class_reschedule_requests SET status = 'cancelled', decided_at = NOW(), decided_by = ? WHERE class_id = ? AND status = 'pending' AND id <> ?",
         [req.user.id, row.class_id, requestId]
@@ -366,19 +378,27 @@ router.get("/:id", async (req, res, next) => {
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid class." });
 
+    await tickClassSchedule();
     const cls = await loadClass(id);
     if (!cls) return res.status(404).json({ error: "Class not found." });
 
     const manager = isManager(cls, req.user);
-    const enrolled = await isEnrolled(req.user.id, cls.course_id);
+    const assigned = cls.student_id === req.user.id;
+    const enrolled =
+      req.user.role === "student"
+        ? cls.student_id
+          ? assigned
+          : await isEnrolled(req.user.id, cls.course_id)
+        : await isEnrolled(req.user.id, cls.course_id);
 
-    if (!manager && !enrolled)
+    if (!manager && !assigned && !enrolled)
       return res.status(403).json({ error: "This class is not available to your account." });
 
     const windowOk = await inJoinWindow(id);
     // A class the teacher has already started is joinable even if it began
     // ahead of the scheduled time.
-    const canJoin = cls.status !== "cancelled" && (manager || (enrolled && (windowOk || cls.status === "live")));
+    const canJoin =
+      cls.status !== "cancelled" && (manager || ((assigned || enrolled) && (windowOk || cls.status === "live")));
 
     let attendance = null;
     if (req.user.role === "student") {
@@ -391,7 +411,7 @@ router.get("/:id", async (req, res, next) => {
 
     res.json({
       class: cls,
-      enrolled,
+      enrolled: assigned || enrolled,
       canJoin,
       inWindow: windowOk,
       attendance,
@@ -434,6 +454,10 @@ router.put("/:id", async (req, res, next) => {
       "UPDATE classes SET title = ?, type = ?, scheduled_at = ?, duration_min = ?, status = ? WHERE id = ?",
       [title, type, scheduledAt, duration, status, id]
     );
+    if (String(scheduledAt) !== String(cls.scheduled_at)) {
+      // A moved class needs a fresh reminder with the new time.
+      await pool.query("DELETE FROM messages WHERE class_id = ? AND kind = 'class_reminder'", [id]);
+    }
     res.json({ message: "Class updated." });
   } catch (e) {
     next(e);
@@ -463,8 +487,9 @@ router.patch("/:id/status", async (req, res, next) => {
          SELECT ?, e.student_id, 'absent'
          FROM enrollments e
          WHERE e.course_id = ? AND e.status = 'active'
+           AND (? IS NULL OR e.student_id = ?)
          ON DUPLICATE KEY UPDATE status = status`,
-        [id, cls.course_id]
+        [id, cls.course_id, cls.student_id, cls.student_id]
       );
     }
 
@@ -506,7 +531,7 @@ router.post("/:id/join", async (req, res, next) => {
     if (cls.status === "cancelled")
       return res.status(400).json({ error: "This class has been cancelled." });
 
-    if (!(await isEnrolled(req.user.id, cls.course_id)))
+    if (!(cls.student_id === req.user.id) && !(await isEnrolled(req.user.id, cls.course_id)))
       return res.status(403).json({ error: "You are not enrolled in this course." });
 
     if (cls.status !== "live" && !(await inJoinWindow(id)))
@@ -546,8 +571,9 @@ router.get("/:id/attendance", async (req, res, next) => {
        JOIN users u ON u.id = e.student_id
        LEFT JOIN attendance a ON a.class_id = ? AND a.student_id = u.id
        WHERE e.course_id = ? AND e.status = 'active'
+         AND (? IS NULL OR u.id = ?)
        ORDER BY u.name`,
-      [id, cls.course_id]
+      [id, cls.course_id, cls.student_id, cls.student_id]
     );
 
     res.json({

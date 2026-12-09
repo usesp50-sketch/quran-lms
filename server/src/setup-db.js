@@ -83,8 +83,89 @@ async function ensureSubmissionColumns() {
     await conn.query("ALTER TABLE submissions ADD COLUMN public_id VARCHAR(255) NULL");
 }
 
+async function ensureClassAssignmentColumns() {
+  const [classCols] = await conn.query(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'classes'`,
+    [dbName]
+  );
+  const haveClass = new Set(classCols.map((c) => c.COLUMN_NAME));
+  if (!haveClass.has("assignment_id"))
+    await conn.query("ALTER TABLE classes ADD COLUMN assignment_id INT NULL AFTER teacher_id");
+  if (!haveClass.has("student_id"))
+    await conn.query("ALTER TABLE classes ADD COLUMN student_id INT NULL AFTER assignment_id");
+  if (!haveClass.has("occurrence_date"))
+    await conn.query("ALTER TABLE classes ADD COLUMN occurrence_date DATE NULL AFTER student_id");
+
+  const [classIdx] = await conn.query(
+    `SELECT INDEX_NAME FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'classes'`,
+    [dbName]
+  );
+  const haveClassIdx = new Set(classIdx.map((r) => r.INDEX_NAME));
+  if (!haveClassIdx.has("uq_assignment_occurrence"))
+    await conn.query("ALTER TABLE classes ADD UNIQUE KEY uq_assignment_occurrence (assignment_id, occurrence_date)");
+  if (!haveClassIdx.has("idx_class_student"))
+    await conn.query("ALTER TABLE classes ADD KEY idx_class_student (student_id)");
+
+  const [msgCols] = await conn.query(
+    `SELECT COLUMN_NAME, IS_NULLABLE FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'messages'`,
+    [dbName]
+  );
+  const haveMsg = new Map(msgCols.map((c) => [c.COLUMN_NAME, c.IS_NULLABLE]));
+  if (haveMsg.get("sender_id") === "NO")
+    await conn.query("ALTER TABLE messages MODIFY sender_id INT NULL");
+  if (!haveMsg.has("kind"))
+    await conn.query("ALTER TABLE messages ADD COLUMN kind ENUM('message','class_reminder') NOT NULL DEFAULT 'message'");
+  if (!haveMsg.has("class_id"))
+    await conn.query("ALTER TABLE messages ADD COLUMN class_id INT NULL AFTER kind");
+
+  const [msgIdx] = await conn.query(
+    `SELECT INDEX_NAME FROM information_schema.STATISTICS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'messages'`,
+    [dbName]
+  );
+  const haveMsgIdx = new Set(msgIdx.map((r) => r.INDEX_NAME));
+  if (!haveMsgIdx.has("uq_class_reminder"))
+    await conn.query("ALTER TABLE messages ADD UNIQUE KEY uq_class_reminder (class_id, kind)");
+  if (!haveMsgIdx.has("idx_msg_class"))
+    await conn.query("ALTER TABLE messages ADD KEY idx_msg_class (class_id)");
+
+  // Existing installs need the new relationships too, otherwise deleting a
+  // class would leave orphaned reminder messages behind.
+  await conn.query(
+    "DELETE m FROM messages m LEFT JOIN classes cl ON cl.id = m.class_id WHERE m.class_id IS NOT NULL AND cl.id IS NULL"
+  );
+  const fkFor = async (table) => {
+    const [rows] = await conn.query(
+      `SELECT CONSTRAINT_NAME, COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND REFERENCED_TABLE_NAME IS NOT NULL`,
+      [dbName, table]
+    );
+    return new Set(rows.map((r) => r.COLUMN_NAME));
+  };
+
+  const classFks = await fkFor("classes");
+  if (!classFks.has("assignment_id"))
+    await conn.query(
+      "ALTER TABLE classes ADD CONSTRAINT fk_class_assignment FOREIGN KEY (assignment_id) REFERENCES class_assignments(id) ON DELETE SET NULL"
+    );
+  if (!classFks.has("student_id"))
+    await conn.query(
+      "ALTER TABLE classes ADD CONSTRAINT fk_class_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE"
+    );
+
+  const msgFks = await fkFor("messages");
+  if (!msgFks.has("class_id"))
+    await conn.query(
+      "ALTER TABLE messages ADD CONSTRAINT fk_msg_class FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE"
+    );
+}
+
 await ensureRecordingColumns();
 await ensureSubmissionColumns();
+await ensureClassAssignmentColumns();
 
 const accounts = seedDemo
   ? [

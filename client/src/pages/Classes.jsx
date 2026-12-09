@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import Icon from "../components/Icon";
@@ -26,6 +26,11 @@ const statusClass = (status) =>
 const statusLabel = (status) =>
   status === "live" ? "Live" : status === "ended" ? "Completed" : status === "cancelled" ? "Cancelled" : "Pending";
 
+const classEndMs = (c) => toUtcDate(c.scheduled_at).getTime() + (Number(c.duration_min) || 30) * 60000;
+// A daily class is never auto-ended. Once its time is well past, show it as
+// missed in history instead of letting an old "pending" room mix with today.
+const isOverdue = (c) => c.status === "scheduled" && classEndMs(c) < Date.now() - 60 * 60000;
+
 const hoursUntil = (d) => (toUtcDate(d).getTime() - Date.now()) / 3600000;
 
 function toLocalInput(date) {
@@ -34,12 +39,62 @@ function toLocalInput(date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function DailyClassCard({ a, user, onStop, busy }) {
+  const isTeacher = user.role === "teacher";
+  const time = a.next_class_at ? fmtTime(a.next_class_at) : null;
+  return (
+    <div className={`daily-card${a.is_active ? "" : " stopped"}`}>
+      <div className="daily-icon">
+        <Icon name="calendar" size={18} />
+      </div>
+      <div className="daily-body">
+        <div className="daily-title">
+          {a.title}
+          <span className={`status-pill ${a.is_active ? "completed" : "cancelled"}`}>
+            {a.is_active ? "Every day" : "Stopped"}
+          </span>
+        </div>
+        <div className="meta">
+          <span>{a.course_title}</span>
+          <span>·</span>
+          <span>{isTeacher ? a.student_name : a.teacher_name}</span>
+          <span>·</span>
+          <span>{time ? `Daily at ${time}` : "No upcoming room"}</span>
+        </div>
+        {a.is_active && a.next_class_id && (
+          <div className="meta">
+            <span>Next class: {fmtFull(a.next_class_at)}</span>
+          </div>
+        )}
+      </div>
+      <div className="class-actions">
+        {a.is_active && a.next_class_id && (
+          <Link className="btn small" to={`/classes/${a.next_class_id}`}>
+            Open room
+          </Link>
+        )}
+        {isTeacher && a.is_active && (
+          <>
+            <Link className="btn light small" to={`/class-assignments/${a.id}/edit`}>
+              Edit
+            </Link>
+            <button className="small danger" disabled={busy} onClick={() => onStop(a)}>
+              Stop
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ClassCard({ c, user, canManage, cutoffHours, onDelete, onReschedule }) {
-  const pending = ["scheduled", "live"].includes(c.status);
   const waiting = c.reschedule_status === "pending";
+  const overdue = isOverdue(c);
   const canAsk =
     user.role === "student" &&
     c.status === "scheduled" &&
+    !overdue &&
     !waiting &&
     hoursUntil(c.scheduled_at) >= cutoffHours;
   return (
@@ -51,7 +106,10 @@ function ClassCard({ c, user, canManage, cutoffHours, onDelete, onReschedule }) 
 
       <div className="class-body">
         <div className="title">
-          {c.title} <span className={`status-pill ${statusClass(c.status)}`}>{statusLabel(c.status)}</span>
+          {c.title}{" "}
+          <span className={`status-pill ${overdue ? "cancelled" : statusClass(c.status)}`}>
+            {overdue ? "Missed" : statusLabel(c.status)}
+          </span>
           {waiting && <span className="status-pill pending">Reschedule pending</span>}
           {c.reschedule_status === "accepted" && <span className="status-pill completed">Rescheduled</span>}
         </div>
@@ -65,6 +123,12 @@ function ClassCard({ c, user, canManage, cutoffHours, onDelete, onReschedule }) 
             <>
               <span>·</span>
               <span>{c.teacher_name}</span>
+            </>
+          )}
+          {c.student_name && (
+            <>
+              <span>·</span>
+              <span>{c.student_name}</span>
             </>
           )}
           {canManage && c.enrolled_count !== undefined && (
@@ -93,12 +157,7 @@ function ClassCard({ c, user, canManage, cutoffHours, onDelete, onReschedule }) 
             Reschedule
           </button>
         )}
-        {canManage && pending && (
-          <Link className="btn light small" to={`/classes/${c.id}/edit`}>
-            Edit
-          </Link>
-        )}
-        {canManage && (
+        {canManage && !c.assignment_id && (
           <button className="small danger" onClick={() => onDelete(c)}>
             Delete
           </button>
@@ -110,8 +169,8 @@ function ClassCard({ c, user, canManage, cutoffHours, onDelete, onReschedule }) 
 
 export default function Classes() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [classes, setClasses] = useState([]);
+  const [assignments, setAssignments] = useState([]);
   const [requests, setRequests] = useState([]);
   const [cutoffHours, setCutoffHours] = useState(4);
   const [tab, setTab] = useState("pending");
@@ -124,12 +183,17 @@ export default function Classes() {
   const [reason, setReason] = useState("");
 
   const canManage = user.role === "admin" || user.role === "teacher";
+  const isTeacher = user.role === "teacher";
 
   async function load() {
     try {
-      const data = await api("/classes");
-      setClasses(data.classes || []);
-      if (data.cutoffHours) setCutoffHours(data.cutoffHours);
+      const [classData, assignmentData] = await Promise.all([
+        api("/classes"),
+        api("/class-assignments"),
+      ]);
+      setClasses(classData.classes || []);
+      setAssignments(assignmentData.assignments || []);
+      if (classData.cutoffHours) setCutoffHours(classData.cutoffHours);
       if (canManage) {
         const r = await api("/classes/reschedule/requests");
         setRequests(r.requests || []);
@@ -154,6 +218,21 @@ export default function Classes() {
       await load();
     } catch (e) {
       setError(e.message);
+    }
+  }
+
+  async function stopAssignment(a) {
+    if (!window.confirm(`Stop the daily ${a.title} class for ${a.student_name}? Past classes and recordings are kept.`))
+      return;
+    setBusy(true);
+    try {
+      await api(`/class-assignments/${a.id}`, { method: "DELETE" });
+      setNotice("Daily class stopped. No new rooms will be created for it.");
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -205,35 +284,73 @@ export default function Classes() {
   const pending = useMemo(
     () =>
       classes
-        .filter((c) => ["scheduled", "live"].includes(c.status))
+        .filter((c) => ["scheduled", "live"].includes(c.status) && !isOverdue(c))
         .sort((a, b) => toUtcDate(a.scheduled_at) - toUtcDate(b.scheduled_at)),
     [classes]
   );
   const done = useMemo(
     () =>
       classes
-        .filter((c) => !["scheduled", "live"].includes(c.status))
+        .filter((c) => !(["scheduled", "live"].includes(c.status) && !isOverdue(c)))
         .sort((a, b) => toUtcDate(b.scheduled_at) - toUtcDate(a.scheduled_at)),
     [classes]
   );
   const rows = tab === "pending" ? pending : tab === "done" ? done : [...pending, ...done];
+  const activeAssignments = assignments.filter((a) => a.is_active);
+  const stoppedAssignments = assignments.filter((a) => !a.is_active);
 
   return (
     <>
       <div className="page-head">
         <div>
           <h2>Classes</h2>
-          <p>Every class is 30 minutes. Join on time — you will get a ring and a reminder.</p>
+          <p>
+            {isTeacher
+              ? "Assign each student a fixed daily slot. The same time stays every day, and both of you get a ring and a reminder."
+              : "Your daily class time is fixed by your teacher. You get a ring and a reminder at the same time every day."}
+          </p>
         </div>
-        {canManage && (
+        {isTeacher && (
           <Link className="btn" to="/classes/new">
-            + Schedule class
+            + Assign class
           </Link>
         )}
       </div>
 
       {error && <div className="alert">{error}</div>}
       {notice && <div className="alert info">{notice}</div>}
+
+      <section className="section-card" style={{ marginBottom: 16 }}>
+        <div className="section-head">
+          <h3>{isTeacher ? "Daily class assignments" : "Your daily class"}</h3>
+          {isTeacher && <span className="badge st-active">{activeAssignments.length} active</span>}
+        </div>
+        {loading ? (
+          <div className="muted small">Loading daily classes…</div>
+        ) : assignments.length === 0 ? (
+          <div className="empty" style={{ padding: "18px 8px" }}>
+            <span className="empty-ic">
+              <Icon name="calendar" size={28} />
+            </span>
+            {isTeacher
+              ? "No daily class assigned yet. Assign a student a course and a fixed time."
+              : "Your teacher has not assigned your daily class yet."}
+            {isTeacher && (
+              <div style={{ marginTop: 12 }}>
+                <Link className="btn small" to="/classes/new">
+                  Assign the first class
+                </Link>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="daily-list">
+            {[...activeAssignments, ...stoppedAssignments].map((a) => (
+              <DailyClassCard key={a.id} a={a} user={user} onStop={stopAssignment} busy={busy} />
+            ))}
+          </div>
+        )}
+      </section>
 
       {canManage && requests.length > 0 && (
         <section className="section-card" style={{ marginBottom: 16 }}>
@@ -267,7 +384,7 @@ export default function Classes() {
 
       <div className="seg-tabs" style={{ marginBottom: 16 }}>
         <button className={tab === "pending" ? "active" : ""} onClick={() => setTab("pending")}>
-          Pending {pending.length ? `· ${pending.length}` : ""}
+          Today &amp; upcoming {pending.length ? `· ${pending.length}` : ""}
         </button>
         <button className={tab === "done" ? "active" : ""} onClick={() => setTab("done")}>
           Completed
@@ -284,11 +401,11 @@ export default function Classes() {
           <span className="empty-ic">
             <Icon name="calendar" size={34} />
           </span>
-          {tab === "done" ? "No completed classes yet." : "No classes here yet."}
-          {canManage && (
+          {tab === "done" ? "No completed classes yet." : "No class rooms here yet."}
+          {isTeacher && (
             <div style={{ marginTop: 14 }}>
               <Link className="btn" to="/classes/new">
-                Schedule the first class
+                Assign a daily class
               </Link>
             </div>
           )}

@@ -19,7 +19,7 @@ async function login(email, password) {
   return r.data.token;
 }
 
-const admin = await login("usesp50@gmail.com", "mccEHImZpbD3tZAD");
+const admin = await login("admin@quran.test", "admin123");
 const teacher = await login("teacher@quran.test", "teacher123");
 const otherTeacher = await login("ayesha@quran.test", "teacher123");
 const student = await login("student@quran.test", "student123");
@@ -30,9 +30,19 @@ const check = (name, ok, extra = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra ? "  " + extra : ""}`);
 };
 
-const dash = await call("/dashboard", { token: teacher });
-const classId = dash.data.nextClass?.id;
-if (!classId) throw new Error("No scheduled demo class found.");
+// Demo data attaches the Quran page to the seeded daily class. That class drops
+// out of "next class" once its time has passed, so find any class that really
+// has a page instead of trusting the dashboard order.
+const classList = await call("/classes", { token: teacher });
+let classId = null;
+for (const c of classList.data.classes || []) {
+  const p = await call(`/recitation/classes/${c.id}/pages`, { token: teacher });
+  if (p.status === 200 && (p.data.pages || []).length >= 1) {
+    classId = c.id;
+    break;
+  }
+}
+if (!classId) throw new Error("No demo class with an attached recitation page found. Run seed-demo.mjs.");
 
 const pages = await call(`/recitation/classes/${classId}/pages`, { token: teacher });
 check("teacher sees attached page", pages.status === 200 && pages.data.pages.length >= 1, JSON.stringify(pages.data.pages?.[0]));

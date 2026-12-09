@@ -1,6 +1,6 @@
 # Quran Academy LMS
 
-A production-ready online Quran academy platform: live Jitsi classes with automatic MP4 recording, a start-of-class alarm, reschedule requests and extensions, teacher-led chat groups, live recitation with line highlighting, quizzes and exams, tilawat audio submissions, and enrollment approval.
+A production-ready online Quran academy platform: live Jitsi classes with automatic MP4 recording, teacher-assigned daily class slots that ring and remind both sides, reschedule requests and extensions, teacher-led chat groups, live recitation with line highlighting, quizzes and exams, tilawat audio submissions, and enrollment approval.
 
 Live HTTPS demo: **https://quran-lms-chi.vercel.app**
 
@@ -110,10 +110,19 @@ Demo class: `http://localhost:5000/classes/43` (in single-server mode).
 - `PATCH /api/enrollments/:id/status` — admin or course teacher approves/rejects
 - `DELETE /api/enrollments/:id`
 
+### Daily class assignments
+
+- `GET /api/class-assignments` — role-scoped fixed daily slots (teachers see their own, students their own, admins all)
+- `POST /api/class-assignments` — teacher assigns one student, one owned course, and a fixed daily time. The pair is unique; assigning a previously stopped slot restarts it.
+- `PUT /api/class-assignments/:id` — teacher edits the title or time. Future rooms move to the new time; a room that already started keeps its attendance and recording.
+- `DELETE /api/class-assignments/:id` — stops the slot. Future rooms are removed, past classes and recordings are kept.
+
+The server stores the time-of-day in UTC and materialises today's and tomorrow's `classes` row on every scheduler tick (startup + once a minute). The slot stays fixed every day until the teacher edits or stops it. No manual "start class" step exists.
+
 ### Live classes & attendance
 
 - `GET /api/classes` — role-scoped, includes attendance for students
-- `POST /api/classes` — schedule (Jitsi room auto-generated)
+- `POST /api/classes` — legacy one-off batch/admin schedule hook (Jitsi room auto-generated); the teacher UI uses daily assignments instead
 - `GET /api/classes/:id` — detail + `canJoin` + join window
 - `PUT /api/classes/:id`, `DELETE /api/classes/:id`
 - `PATCH /api/classes/:id/status` — `scheduled` / `live` / `ended` / `cancelled`, manager only
@@ -126,8 +135,9 @@ Class room behaviour:
 - Jitsi is embedded with the **external API** (not a plain iframe) — the class automatically becomes `live` when the teacher joins.
 - **Camera/mic:** both the production Express server and Vite dev server send `Permissions-Policy` allowing `camera`, `microphone`, and `display-capture` for the Jitsi origin. The **Test mic & camera** button diagnoses device issues.
 - **Fixed 30-minute classes:** every class is exactly 30 minutes. The API rejects any other `duration_min`, and only `/extend` may add time.
-- **Start alarm:** a ring and browser notification fire for the teacher and the student at the scheduled start. Dismissing it is per class per session.
-- **Start class & record:** the teacher gets one gate screen before the room opens. One click starts screen + audio recording and joins the meeting; the browser asks for a screen/tab and microphone. **Join without recording** is available as an explicit fallback.
+- **Automatic room:** the assigned slot creates the class room itself. It stays `scheduled` (pending) until the teacher opens it; missing a class never marks it completed, and overdue rooms move to history as **Missed**.
+- **Reminder + ring:** about 20 minutes before the class, one system message with a **Join class** link appears in the teacher–student direct chat. At the start time, the in-app ring and browser notification fire for both teacher and student.
+- **Automatic recording attempt:** when the teacher opens the room, the recorder tries to start immediately using the click that opened the page. Browsers still ask for screen share and microphone; if that is blocked, the recorder card offers **Share screen & record**, **Audio only**, or **Record in a new tab** without blocking the class.
 - **Extend:** 30 seconds before the end, the teacher sees an End / Extend popup. Extending adds 5, 10, or 15 minutes and records the extra time in `duration_min`. Students cannot extend.
 - **Reschedule:** a student can request a new time until the configurable cutoff (default 4 hours before start); the teacher accepts or declines. The teacher can also reschedule directly.
 - **End class** saves the recording first, then closes the meeting and shows a branded ended panel instead of Jitsi's "left meeting" ads screen.
@@ -149,7 +159,7 @@ Class room behaviour:
 
 On Vercel, the recorder requests MP4 first and falls back to WebM; Vercel Blob preserves the uploaded format and serves it with `?download=1`. On local/VPS, Chrome/Edge record `video/mp4` directly; older browsers produce WebM that ffmpeg converts to MP4 (`TRANSCODE_MP4=0` disables conversion). If conversion fails, the original file is kept so no recording is lost.
 
-**Class recording:** the recording starts with the class from the teacher's **Start class & record** gate and stops automatically when the teacher ends the class. Screen/tab + tab audio + mic are captured, the file uploads, and an MP4 appears on the Recordings page with a Download button. The current tab is included in the picker (`selfBrowserSurface: "include"`); tick **Share system audio** to capture students' voices. If screen sharing is blocked, **Record audio only** is available from the recorder card.
+**Class recording:** the recording starts automatically when the teacher opens a daily class room (the browser still asks for screen share and microphone) and stops automatically when the teacher ends the class. If automatic start is blocked, the recorder card has one-click fallbacks. Screen/tab + tab audio + mic are captured, the file uploads, and an MP4 appears on the Recordings page with a Download button. The current tab is included in the picker (`selfBrowserSurface: "include"`); tick **Share system audio** to capture students' voices.
 
 
 ### Quizzes, exams, tilawat
@@ -228,7 +238,7 @@ All scripts run against demo data and clean up their own test records.
 
 - P0 foundation — auth, roles, approval, dashboard ✅
 - P1 courses, lessons, enrollment approval ✅
-- P2 live classes (Jitsi external API, start/end class, alarm, reschedule, extend) + attendance ✅
+- P2 daily class assignments (fixed slot, automatic room, ring + chat reminder), Jitsi live classes, reschedule, extend + attendance ✅
 - P3 recordings (YouTube unlisted + automatic in-class recording) ✅
 - P4 quizzes (auto-grade), exams/results, tilawat audio submissions ✅
 - P5 teacher-led chat groups and live recitation ✅
