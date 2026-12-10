@@ -2,8 +2,16 @@ server/uploads/
 server/scripts/
 server/.env
 server/.env.*
+.env
+.env.*
+*.env
+.vercel/
+node_modules/
 client/.env
 client/.env.*
 deploy/
 jitsi/
+desktop/
+client/node_modules/
+.git/
 *.md

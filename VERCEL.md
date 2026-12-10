@@ -2,7 +2,7 @@
 
 This guide deploys the whole app — React client + Express API — to a single HTTPS Vercel URL.
 
-Live demo: **https://quran-lms-chi.vercel.app**
+Live demo: **https://quran-lms-live.vercel.app**
 
 ## Free-tier stack
 

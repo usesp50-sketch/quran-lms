@@ -2,7 +2,7 @@
 
 A production-ready online Quran academy platform: live Jitsi classes with automatic MP4 recording, teacher-assigned daily class slots that ring and remind both sides, reschedule requests and extensions, teacher-led chat groups, live recitation with line highlighting, quizzes and exams, tilawat audio submissions, and enrollment approval.
 
-Live HTTPS demo: **https://quran-lms-chi.vercel.app**
+Live HTTPS demo: **https://quran-lms-live.vercel.app**
 
 ## Stack
 

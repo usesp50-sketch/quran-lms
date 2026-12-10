@@ -1,8 +1,8 @@
 # Live demo
 
-- URL: **https://quran-lms-chi.vercel.app**
-- Health: `GET https://quran-lms-chi.vercel.app/api/health`
-- Config: `GET https://quran-lms-chi.vercel.app/api/config`
+- URL: **https://quran-lms-live.vercel.app**
+- Health: `GET https://quran-lms-live.vercel.app/api/health`
+- Config: `GET https://quran-lms-live.vercel.app/api/config`
 - Jitsi domain: `meet.element.io` (public fallback)
 - Media driver: `vercel-blob`
 
@@ -21,9 +21,10 @@ The production admin account is the configured `ADMIN_EMAIL` and is not publishe
 
 ## Demo data
 
-- Course: `Nazira Quran (Demo)`
-- Class: `Nazira — Demo Class` (scheduled)
-- Class route: `/classes/1`
+- Courses: `Nazira Quran (Demo)`, `Hifz (Demo)`, `Tajweed (Demo)`
+- Daily assignments: 5 for `teacher@quran.test`, 2 for `student@quran.test`
+- Classes: 19 teacher occurrences, 13 student occurrences (pending, completed, missed)
+- Messages: one direct chat and one group chat are pre-created
 - Recordings: empty until a teacher/admin uploads or records one
 
 ## HTTPS
