@@ -332,7 +332,7 @@ export async function uploadLessonFile(lessonId, file, meta, onProgress) {
   if (config.upload_driver === "vercel-blob") {
     const sign = await api("/uploads/sign", {
       method: "POST",
-      body: { kind, filename: file.name || `lesson.${kind === "pdf" ? "pdf" : kind === "image" ? "jpg" : "mp4"}` },
+      body: { kind: kind === "pdf" ? "lesson_pdf" : kind, filename: file.name || `lesson.${kind === "pdf" ? "pdf" : kind === "image" ? "jpg" : "mp4"}` },
     });
     const blob = await putBlob(sign.pathname, file, {
       access: "public",

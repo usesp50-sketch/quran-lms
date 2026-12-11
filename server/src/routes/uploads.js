@@ -37,6 +37,12 @@ const KINDS = {
     maxBytes: 50 * 1024 * 1024,
     contentTypes: ["application/pdf"],
   },
+  lesson_pdf: {
+    folder: "lessons/pdf",
+    extension: ".pdf",
+    maxBytes: 50 * 1024 * 1024,
+    contentTypes: ["application/pdf"],
+  },
   image: {
     folder: "lessons/images",
     extension: ".jpg",

@@ -113,6 +113,7 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 - Tests: phase1 14/14, chat 19/19, recitation 13/13, class PDF 11/11, lesson files 10/10, smoke core 20, smoke p1 24, p2 36, p3 31, p4 94, recordings 37.
 - Live checks: `/api/health` returns `{"ok":true,"db":"connected"}`, Jitsi `meet.element.io`, upload driver `vercel-blob`.
 - Live browser checks: teacher uploads a PDF to Vercel Blob, opens it, shares the page; student sees the shared page and follows page changes.
+- Live lesson check: teacher uploads a lesson PDF to Vercel Blob, the enrolled student opens it, and the teacher removes it.
 
 ## Known gaps
 
