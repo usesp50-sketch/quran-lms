@@ -279,7 +279,8 @@ export async function uploadRecording(file, meta, onProgress) {
 }
 
 // Uploads a teaching PDF for a class in either driver mode.
-export async function uploadMaterial(classId, file, meta, onProgress) {  const title = meta?.title || file.name || "Class PDF";
+export async function uploadMaterial(classId, file, meta, onProgress) {
+  const title = meta?.title || file.name || "Class PDF";
   const pageCount = Number(meta?.page_count) || null;
   const config = await getConfig();
 
@@ -320,6 +321,52 @@ export async function uploadMaterial(classId, file, meta, onProgress) {  const t
   form.append("title", title);
   if (pageCount) form.append("page_count", String(pageCount));
   return apiUploadProgress(`/materials/classes/${classId}`, form, onProgress);
+}
+
+// Uploads a lesson file (PDF notes, image or video) in either driver mode.
+export async function uploadLessonFile(lessonId, file, meta, onProgress) {
+  const title = meta?.title || file.name || "Lesson file";
+  const kind = meta?.kind || (file.type?.startsWith("image/") ? "image" : file.type?.startsWith("video/") ? "video" : "pdf");
+  const config = await getConfig();
+
+  if (config.upload_driver === "vercel-blob") {
+    const sign = await api("/uploads/sign", {
+      method: "POST",
+      body: { kind, filename: file.name || `lesson.${kind === "pdf" ? "pdf" : kind === "image" ? "jpg" : "mp4"}` },
+    });
+    const blob = await putBlob(sign.pathname, file, {
+      access: "public",
+      token: sign.token,
+      contentType: file.type || undefined,
+      multipart: (file.size || 0) > 4 * 1024 * 1024,
+      onUploadProgress: ({ percentage }) => {
+        if (typeof onProgress === "function") onProgress(Math.min(100, Math.round(percentage)));
+      },
+    });
+    onProgress?.(100);
+    return api(`/lessons/${lessonId}/files`, {
+      method: "POST",
+      body: {
+        kind,
+        title,
+        file_name: file.name || "lesson-file",
+        file_url: blob.url,
+        file_size: file.size || blob.size || 0,
+        storage_key: blob.pathname,
+        mime_type: file.type || (kind === "pdf" ? "application/pdf" : kind === "image" ? "image/jpeg" : "video/mp4"),
+      },
+    });
+  }
+
+  if (config.upload_driver === "cloudinary") {
+    throw new Error("Lesson files need Vercel Blob or local storage.");
+  }
+
+  const form = new FormData();
+  form.append("file", file, file.name || "lesson-file");
+  form.append("kind", kind);
+  form.append("title", title);
+  return apiUploadProgress(`/lessons/${lessonId}/files`, form, onProgress);
 }
 
 // Uploads a tilawat submission in either driver mode.

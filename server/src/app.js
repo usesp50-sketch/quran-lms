@@ -140,17 +140,20 @@ app.use((req, res) => res.status(404).json({ error: "Route not found." }));
 app.use((err, req, res, next) => {
   if (err?.name === "MulterError") {
     const isVideo = err.field === "video";
+    const isAudio = err.field === "audio";
     const msg =
       err.code === "LIMIT_FILE_SIZE"
         ? isVideo
           ? "Video must be smaller than 1 GB."
-          : "Audio file must be smaller than 25 MB."
-        : isVideo
-          ? "Video upload failed."
-          : "Audio upload failed.";
+          : isAudio
+            ? "Audio file must be smaller than 25 MB."
+            : "File must be smaller than 1 GB."
+        : "Upload failed.";
     return res.status(400).json({ error: msg });
   }
   if (err?.message && /(audio|video|media) files? (are )?allowed/i.test(err.message))
+    return res.status(400).json({ error: err.message });
+  if (err?.message && /PDF, image or video/i.test(err.message))
     return res.status(400).json({ error: err.message });
   if (err?.message && /PDF files? (are )?allowed/i.test(err.message))
     return res.status(400).json({ error: err.message });

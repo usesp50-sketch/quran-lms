@@ -54,7 +54,16 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 - [x] Admin can watch the recitation state silently.
 - [~] Scanned/image-only PDFs cannot be line-highlighted because they have no text layer. These now use the Class PDF viewer instead; the recitation dialog explains this.
 
-## 5. Class teaching PDF (new)
+## 5. Lesson materials
+
+- [x] Teachers and admins can attach files to any lesson: PDF notes, images and videos.
+- [x] PDF limit 50 MB, image limit 10 MB, video limit 1 GB; other file types are rejected.
+- [x] Enrolled students see and open the lesson files; students cannot upload or delete them.
+- [x] Teachers can remove a lesson file; the stored copy is deleted as well.
+- [x] Files are removed automatically when the lesson or course is deleted.
+- [x] Works with both the hosted Vercel Blob driver and local disk storage.
+
+## 6. Class teaching PDF
 
 - [x] Teacher uploads a PDF to a class: Quran page, lesson book, worksheet or any teaching PDF up to 50 MB.
 - [x] Upload works with the hosted Vercel Blob driver and with the local disk driver.
@@ -66,13 +75,13 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 - [x] Class PDF is separate from the recitation page check, so a scanned book still displays normally.
 - [~] Uploaded PDFs are stored in Vercel Blob as unguessable public URLs (the list itself is login and class scoped). A private blob store can replace this later if required.
 
-## 6. Fees and payments
+## 7. Fees and payments
 
 - [x] Fees/payment screens removed from the interface.
 - [x] Fees/payment API routes removed; requests return 404.
 - [x] Existing payment data is hidden in the database, not deleted.
 
-## 7. Security and access
+## 8. Security and access
 
 - [x] JWT authentication on API routes; role checks on every management action.
 - [x] Students only see their own enrolled courses, classes, recordings and correct class student.
@@ -84,7 +93,7 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 - [x] HTTPS on the hosted app; camera/microphone permissions limited to the app and Jitsi origins.
 - [~] Production hardening still depends on a client-owned VPS, self-hosted Jitsi and rotating secrets.
 
-## 8. Hosting and delivery
+## 9. Hosting and delivery
 
 - [x] Permanent public HTTPS link: **https://quran-lms-live.vercel.app**
 - [x] Health, config, login and new build verified after deployment.
@@ -101,7 +110,7 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 ## Verification snapshot
 
 - Build: `vite build` passes (about 492 kB JS, 61 kB CSS, PDF worker split out).
-- Tests: phase1 14/14, chat 19/19, recitation 13/13, class PDF 11/11, smoke core 20, smoke p1 24, p2 36, p3 31, p4 94, recordings 37.
+- Tests: phase1 14/14, chat 19/19, recitation 13/13, class PDF 11/11, lesson files 10/10, smoke core 20, smoke p1 24, p2 36, p3 31, p4 94, recordings 37.
 - Live checks: `/api/health` returns `{"ok":true,"db":"connected"}`, Jitsi `meet.element.io`, upload driver `vercel-blob`.
 - Live browser checks: teacher uploads a PDF to Vercel Blob, opens it, shares the page; student sees the shared page and follows page changes.
 

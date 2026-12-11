@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import LessonFiles from "../components/LessonFiles";
 
 const emptyLesson = { title: "", content: "", video_url: "", sort_order: 0 };
 
@@ -224,6 +225,7 @@ export default function CourseDetail() {
                         Watch video
                       </a>
                     )}
+                    <LessonFiles lessonId={l.id} canManage={canManage} />
                   </>
                 )}
               </div>

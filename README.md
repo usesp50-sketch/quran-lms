@@ -105,6 +105,9 @@ Demo class: `http://localhost:5000/classes/43` (in single-server mode).
 - `PUT /api/courses/:id`, `DELETE /api/courses/:id` — admin or course teacher
 - `GET /api/courses/teachers` — admin only
 - `POST /api/courses/:id/lessons`, `PUT /api/lessons/:id`, `DELETE /api/lessons/:id`
+- `GET /api/lessons/:id/files` — PDF notes, images and videos attached to a lesson
+- `POST /api/lessons/:id/files` — course teacher/admin uploads a PDF (50 MB), image (10 MB) or video (1 GB); removed automatically with the lesson
+- `DELETE /api/lessons/:id/files/:fileId` — remove the file and its stored copy
 - `GET /api/enrollments?status=` — role-scoped
 - `POST /api/enrollments` — student request (pending)
 - `PATCH /api/enrollments/:id/status` — admin or course teacher approves/rejects
@@ -240,6 +243,7 @@ node scripts/test-phase1.mjs        # 14 checks
 node scripts/test-chat.mjs          # 19 checks
 node scripts/test-recitation.mjs    # 13 checks
 node scripts/test-materials.mjs     # 11 checks (class PDF upload + shared page)
+node scripts/test-lesson-files.mjs  # 10 checks (lesson PDF/image/video attachments)
 ```
 
 All scripts run against demo data and clean up their own test records.
@@ -253,6 +257,7 @@ All scripts run against demo data and clean up their own test records.
 - P4 quizzes (auto-grade), exams/results, tilawat audio submissions ✅
 - P5 teacher-led chat groups and live recitation ✅
 - P5.1 class teaching PDF upload + shared page viewer ✅
+- P5.2 lesson attachments (PDF notes, images, video) ✅
 - P6 VPS deployment (Nginx + HTTPS + systemd + self-hosted Jitsi) ✅
 - P7 Vercel serverless deployment (TiDB Cloud + Vercel Blob) ✅
 - Native desktop/Android shells — built, deferred until the web app is signed off
