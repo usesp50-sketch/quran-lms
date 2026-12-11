@@ -345,7 +345,7 @@ export default function RecitationPanel({ classId, user, isManager }) {
         ) : pages.length === 0 ? (
           <p className="muted small" style={{ marginTop: 0 }}>
             {isManager
-              ? "Attach a Quran page to follow the student's recitation line by line and get a wrong-line alert."
+              ? "Attach a text-based Quran page to follow the student's recitation line by line and get a wrong-line alert. For scanned books or general teaching PDFs, use Class PDF above."
               : "Your teacher has not attached a Quran page for this class yet."}
           </p>
         ) : (
@@ -573,7 +573,9 @@ function AddPageModal({ classId, onClose, onAdded }) {
       setFilePage(1);
       const rendered = await renderPdfPage(loaded, 1);
       if (!rendered.lines.length) {
-        setError("This PDF has no text layer, so lines cannot be highlighted. Use a text-based Quran PDF.");
+        setError(
+          "This PDF has no text layer, so line highlighting is not possible. Attach it with Class PDF for normal teaching instead."
+        );
         setDoc(null);
         return;
       }

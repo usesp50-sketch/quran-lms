@@ -24,6 +24,11 @@ export async function openPdf(file) {
   return pdfjsLib.getDocument({ data: buffer }).promise;
 }
 
+export async function openPdfUrl(url) {
+  const pdfjsLib = await getPdfjs();
+  return pdfjsLib.getDocument({ url, isEvalSupported: false }).promise;
+}
+
 function groupLines(pdfjsLib, items, viewport) {
   const prepared = [];
   for (const item of items) {
@@ -82,11 +87,11 @@ function groupLines(pdfjsLib, items, viewport) {
     .map((line, index) => ({ i: index, ...line }));
 }
 
-export async function renderPdfPage(doc, filePageNumber = 1) {
+export async function renderPdfPage(doc, filePageNumber = 1, { withLines = true, maxWidth = MAX_WIDTH, quality = 0.78 } = {}) {
   const pdfjsLib = await getPdfjs();
   const page = await doc.getPage(filePageNumber);
   const base = page.getViewport({ scale: 1 });
-  const scale = Math.max(MIN_SCALE, Math.min(2, MAX_WIDTH / base.width));
+  const scale = Math.max(MIN_SCALE, Math.min(2, maxWidth / base.width));
   const viewport = page.getViewport({ scale });
 
   const canvas = document.createElement("canvas");
@@ -98,11 +103,10 @@ export async function renderPdfPage(doc, filePageNumber = 1) {
 
   await page.render({ canvasContext: context, viewport, background: "#fffdf7" }).promise;
 
-  const text = await page.getTextContent();
-  const lines = groupLines(pdfjsLib, text.items, viewport);
+  const lines = withLines ? groupLines(pdfjsLib, (await page.getTextContent()).items, viewport) : [];
 
   return {
-    dataUrl: canvas.toDataURL("image/jpeg", 0.78),
+    dataUrl: canvas.toDataURL("image/jpeg", quality),
     width: canvas.width,
     height: canvas.height,
     lines,

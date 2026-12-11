@@ -278,6 +278,50 @@ export async function uploadRecording(file, meta, onProgress) {
   return apiUploadProgress("/recordings/upload", form, onProgress);
 }
 
+// Uploads a teaching PDF for a class in either driver mode.
+export async function uploadMaterial(classId, file, meta, onProgress) {  const title = meta?.title || file.name || "Class PDF";
+  const pageCount = Number(meta?.page_count) || null;
+  const config = await getConfig();
+
+  if (config.upload_driver === "vercel-blob") {
+    const sign = await api("/uploads/sign", {
+      method: "POST",
+      body: { kind: "pdf", filename: file.name || "class.pdf" },
+    });
+    const blob = await putBlob(sign.pathname, file, {
+      access: "public",
+      token: sign.token,
+      contentType: "application/pdf",
+      multipart: (file.size || 0) > 4 * 1024 * 1024,
+      onUploadProgress: ({ percentage }) => {
+        if (typeof onProgress === "function") onProgress(Math.min(100, Math.round(percentage)));
+      },
+    });
+    onProgress?.(100);
+    return api(`/materials/classes/${classId}`, {
+      method: "POST",
+      body: {
+        title,
+        page_count: pageCount,
+        file_name: file.name || "class.pdf",
+        file_url: blob.url,
+        file_size: file.size || blob.size || 0,
+        storage_key: blob.pathname,
+      },
+    });
+  }
+
+  if (config.upload_driver === "cloudinary") {
+    throw new Error("PDF upload is not configured for this storage driver.");
+  }
+
+  const form = new FormData();
+  form.append("file", file, file.name || "class.pdf");
+  form.append("title", title);
+  if (pageCount) form.append("page_count", String(pageCount));
+  return apiUploadProgress(`/materials/classes/${classId}`, form, onProgress);
+}
+
 // Uploads a tilawat submission in either driver mode.
 export async function uploadSubmission(assignmentId, file, meta, onProgress) {
   const config = await getConfig();

@@ -202,6 +202,15 @@ Exams (manual results):
 - Wrong-line detection raises a visible alert only; it never stops the student
 - Admins can watch the live state silently
 
+### Class teaching PDF
+
+- `GET /api/materials/classes/:classId` — PDFs attached to a class
+- `POST /api/materials/classes/:classId` — class teacher/admin uploads a PDF (50 MB limit); local driver uses multipart, hosted uses Vercel Blob
+- `GET|POST /api/materials/classes/:classId/live` — shared page state; the teacher changes it, students follow
+- `DELETE /api/materials/:id` — remove the PDF and its stored file
+- Students can open class PDFs but cannot upload, delete, or change the shared page
+- Scanned PDFs work here; the recitation checker needs a text layer for line highlighting
+
 ## Tests
 
 Start the API with the local upload driver for the upload checks (the production
@@ -230,6 +239,7 @@ set BASE=http://localhost:5058/api
 node scripts/test-phase1.mjs        # 14 checks
 node scripts/test-chat.mjs          # 19 checks
 node scripts/test-recitation.mjs    # 13 checks
+node scripts/test-materials.mjs     # 11 checks (class PDF upload + shared page)
 ```
 
 All scripts run against demo data and clean up their own test records.
@@ -242,12 +252,14 @@ All scripts run against demo data and clean up their own test records.
 - P3 recordings (YouTube unlisted + automatic in-class recording) ✅
 - P4 quizzes (auto-grade), exams/results, tilawat audio submissions ✅
 - P5 teacher-led chat groups and live recitation ✅
+- P5.1 class teaching PDF upload + shared page viewer ✅
 - P6 VPS deployment (Nginx + HTTPS + systemd + self-hosted Jitsi) ✅
 - P7 Vercel serverless deployment (TiDB Cloud + Vercel Blob) ✅
 - Native desktop/Android shells — built, deferred until the web app is signed off
 
 ## Deployment guides
 
+- [`REQUIREMENTS_CHECKLIST.md`](REQUIREMENTS_CHECKLIST.md) — requirement-by-requirement status
 - [`VERCEL.md`](VERCEL.md) — one-URL Vercel demo/production deploy (recommended)
 - [`deploy/README.md`](deploy/README.md) — VPS with Nginx, HTTPS, systemd, backups
 - [`deploy/jitsi/README.md`](deploy/jitsi/README.md) — self-hosted Jitsi

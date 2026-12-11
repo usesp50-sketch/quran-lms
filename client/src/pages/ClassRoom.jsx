@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { api, getToken } from "../api";
 import { useAuth } from "../auth";
 import ClassRecorder from "../components/ClassRecorder";
+import ClassMaterialPanel from "../components/ClassMaterialPanel";
 import Icon from "../components/Icon";
 import JitsiRoom from "../components/JitsiRoom";
 import RecitationPanel from "../components/RecitationPanel";
@@ -460,6 +461,8 @@ export default function ClassRoom() {
                 />
               </div>
             )}
+
+            <ClassMaterialPanel classId={c.id} user={user} isManager={isManager} />
 
             <RecitationPanel classId={c.id} user={user} isManager={isManager} />
 

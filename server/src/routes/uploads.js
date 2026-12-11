@@ -20,7 +20,7 @@ if (UPLOAD_DRIVER === "local") {
 
 // Vercel: the browser uploads directly to the configured remote store using short-lived credentials.
 router.post("/sign", requireAuth, requireRole("admin", "teacher", "student"), async (req, res) => {
-  const kind = req.body?.kind === "audio" ? "audio" : "recording";
+  const kind = ["audio", "pdf"].includes(req.body?.kind) ? req.body.kind : "recording";
   try {
     if (UPLOAD_DRIVER === "vercel-blob") {
       const token = process.env.BLOB_READ_WRITE_TOKEN;
@@ -29,18 +29,21 @@ router.post("/sign", requireAuth, requireRole("admin", "teacher", "student"), as
       const safeName = String(req.body?.filename || "upload")
         .replace(/[^\w.\- ]+/g, "")
         .slice(0, 60);
-      const extension = safeName.match(/\.[a-z0-9]+$/i)?.[0]?.toLowerCase() || (kind === "audio" ? ".m4a" : ".mp4");
+      const extension = safeName.match(/\.[a-z0-9]+$/i)?.[0]?.toLowerCase() || (kind === "audio" ? ".m4a" : kind === "pdf" ? ".pdf" : ".mp4");
       const stem = safeName.replace(/\.[a-z0-9]+$/i, "") || "upload";
-      const pathname = `quran-lms/${kind === "audio" ? "audio" : "recordings"}/${Date.now()}-${crypto.randomBytes(6).toString("hex")}-${stem}${extension}`;
+      const folder = kind === "audio" ? "audio" : kind === "pdf" ? "materials" : "recordings";
+      const pathname = `quran-lms/${folder}/${Date.now()}-${crypto.randomBytes(6).toString("hex")}-${stem}${extension}`;
       const allowedContentTypes =
         kind === "audio"
           ? ["audio/mp4", "audio/webm", "audio/mpeg", "audio/ogg", "audio/wav"]
-          : ["video/mp4", "video/webm", "video/quicktime", "video/x-matroska", "video/ogg"];
+          : kind === "pdf"
+            ? ["application/pdf"]
+            : ["video/mp4", "video/webm", "video/quicktime", "video/x-matroska", "video/ogg"];
 
       const clientToken = await generateClientTokenFromReadWriteToken({
         token,
         pathname,
-        maximumSizeInBytes: 1024 * 1024 * 1024,
+        maximumSizeInBytes: kind === "pdf" ? 50 * 1024 * 1024 : 1024 * 1024 * 1024,
         allowedContentTypes,
         validUntil: Date.now() + 60 * 60 * 1000,
       });

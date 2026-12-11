@@ -1,0 +1,113 @@
+# Requirements Checklist
+
+Last verified: 11 December 2026
+Live app: **https://quran-lms-live.vercel.app**
+
+Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ ]` not started.
+
+## 1. Product and interface
+
+- [x] All user-facing UI, API errors and documentation are in English.
+- [x] No emojis. Editorial academic style: paper background, forest green and antique gold, serif display headings, flat hairline cards, small radii.
+- [x] Works on desktop and mobile browsers; bottom navigation on small screens.
+- [x] Teacher, student, admin and pending-user flows are separate and role-scoped.
+- [x] Public HTTPS app deployed on Vercel at the live URL above.
+
+## 2. Classes
+
+- [x] Every class is exactly 30 minutes. The API rejects any other base duration.
+- [x] Teacher assigns each student a fixed daily time (recurring class assignment).
+- [x] Daily class occurrences are generated from the fixed UTC time-of-day; history is kept when an assignment is stopped.
+- [x] The class rings on both sides at the start time (in-app alarm and full-screen call prompt).
+- [x] A reminder message is posted in the teacher-student direct chat when the class is generated.
+- [x] Manual "start class" was removed. The teacher opens the room; the class stays Pending until it is ended.
+- [x] Ending the class marks it Completed. Students cannot end or reopen a class.
+- [x] Missed daily classes are shown as Missed in history without breaking the schedule.
+- [x] Daily streak counts only days with a completed class. No rewards or points.
+- [x] Student reschedule requests, teacher accept/decline, default 4-hour cutoff.
+- [x] Teacher-only Extend: prompt shortly before the end, then +5 / +10 / +15 minutes.
+- [x] Extra time is stored in `duration_min`; the class page shows base time plus extra time.
+- [x] Automatic recording starts with the class when the teacher joins from the ring, and is saved before the meeting closes on End.
+- [x] If the browser blocks screen capture, the recorder card offers a one-click fallback and never blocks the class.
+- [x] Teacher attendance: present / absent / late, with a compact attendance sheet.
+- [x] Admin can silently join and watch any class without notifying the teacher or student.
+
+## 3. Messages
+
+- [x] App-style Messages surface: full height between top bar and bottom navigation, no card inside a page.
+- [x] Teacher has both **New chat** and **New group** actions.
+- [x] Only teachers create groups; the creating teacher is group admin.
+- [x] Students cannot create groups and cannot direct-message other students.
+- [x] A teacher can direct-message their own students.
+- [x] Admins have no view of private chats or groups.
+- [x] In-app links are allowed in messages; unsafe protocols are rejected.
+- [x] Unread counts, read state, group members, rename/add/remove and delete.
+- [x] Class reminder messages appear in the relevant teacher-student direct chat.
+
+## 4. Quran recitation
+
+- [x] Teacher attaches a text-based Quran PDF page to a class.
+- [x] The page is rendered to an image and text line boxes are stored for highlighting.
+- [x] Student speech is transcribed in the browser (Chrome/Edge speech recognition).
+- [x] The heard line is highlighted green, the expected line is marked, and a wrong line turns red.
+- [x] Teacher sees the same page live with a wrong-line alert and the recent alert list.
+- [x] Admin can watch the recitation state silently.
+- [~] Scanned/image-only PDFs cannot be line-highlighted because they have no text layer. These now use the Class PDF viewer instead; the recitation dialog explains this.
+
+## 5. Class teaching PDF (new)
+
+- [x] Teacher uploads a PDF to a class: Quran page, lesson book, worksheet or any teaching PDF up to 50 MB.
+- [x] Upload works with the hosted Vercel Blob driver and with the local disk driver.
+- [x] Teacher opens the PDF full screen, with previous/next page and page number controls.
+- [x] Teacher's current page is shared with the class; students see "Teacher is on page N" and open the same page.
+- [x] Students already viewing the PDF follow the teacher's page automatically.
+- [x] Students cannot upload, replace or delete a class PDF and cannot change the shared page.
+- [x] Teacher can remove a class PDF; the stored file is deleted as well.
+- [x] Class PDF is separate from the recitation page check, so a scanned book still displays normally.
+- [~] Uploaded PDFs are stored in Vercel Blob as unguessable public URLs (the list itself is login and class scoped). A private blob store can replace this later if required.
+
+## 6. Fees and payments
+
+- [x] Fees/payment screens removed from the interface.
+- [x] Fees/payment API routes removed; requests return 404.
+- [x] Existing payment data is hidden in the database, not deleted.
+
+## 7. Security and access
+
+- [x] JWT authentication on API routes; role checks on every management action.
+- [x] Students only see their own enrolled courses, classes, recordings and correct class student.
+- [x] Teachers only manage their own courses, classes, students and groups.
+- [x] Admin-only user approval and management.
+- [x] Class and recitation access re-checked on the server, not only hidden in the UI.
+- [x] Direct chat restricted to teacher-student pairs; admin has no chat access.
+- [x] File and link inputs validated; image/audio/video MIME and size limits enforced.
+- [x] HTTPS on the hosted app; camera/microphone permissions limited to the app and Jitsi origins.
+- [~] Production hardening still depends on a client-owned VPS, self-hosted Jitsi and rotating secrets.
+
+## 8. Hosting and delivery
+
+- [x] Permanent public HTTPS link: **https://quran-lms-live.vercel.app**
+- [x] Health, config, login and new build verified after deployment.
+- [x] Database, JWT, Blob, Jitsi and admin environment variables configured on Vercel.
+- [x] Source pushed to GitHub (`usesp50-sketch/quran-lms`).
+- [ ] Client-owned VPS and domain.
+- [ ] Self-hosted Jitsi on `meet.<domain>` (currently public `meet.element.io` fallback).
+- [ ] Native Windows EXE (Electron) build and signing.
+- [ ] Native macOS DMG build and notarization (needs macOS/Apple account).
+- [ ] Android APK build and signing.
+- [ ] iPhone/iOS build (deferred as agreed).
+- [x] Nothing is published to app stores; native files will be delivered manually when that phase starts.
+
+## Verification snapshot
+
+- Build: `vite build` passes (about 492 kB JS, 61 kB CSS, PDF worker split out).
+- Tests: phase1 14/14, chat 19/19, recitation 13/13, class PDF 11/11, smoke core 20, smoke p1 24, p2 36, p3 31, p4 94, recordings 37.
+- Live checks: `/api/health` returns `{"ok":true,"db":"connected"}`, Jitsi `meet.element.io`, upload driver `vercel-blob`.
+- Live browser checks: teacher uploads a PDF to Vercel Blob, opens it, shares the page; student sees the shared page and follows page changes.
+
+## Known gaps
+
+1. Self-hosted Jitsi is not deployed yet; the app currently uses the public `meet.element.io` fallback. This is the main item before calling the platform production-ready.
+2. Native desktop and Android shells exist in the repository but builds and signing are the last phase, after the client approves the web app.
+3. Class PDFs and recordings use Vercel Blob public URLs. Access is controlled by the app, but a private store or signed URLs would be stronger for a paid production deployment.
+4. Browser speech recognition needs Chrome or Edge and an internet connection; native shells may need a dedicated speech-to-text service.

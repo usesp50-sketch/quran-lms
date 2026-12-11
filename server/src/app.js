@@ -19,6 +19,7 @@ import examRoutes from "./routes/exams.js";
 import teacherRoutes from "./routes/teachers.js";
 import chatRoutes from "./routes/chat.js";
 import recitationRoutes from "./routes/recitation.js";
+import materialRoutes from "./routes/materials.js";
 import uploadRoutes from "./routes/uploads.js";
 import { pool } from "./db.js";
 import { UPLOAD_DRIVER } from "./media.js";
@@ -108,6 +109,7 @@ app.use("/api/exams", examRoutes);
 app.use("/api/teachers", teacherRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/recitation", recitationRoutes);
+app.use("/api/materials", materialRoutes);
 app.use("/api/uploads", uploadRoutes);
 
 // Unknown API route -> JSON 404 (never the SPA shell).
@@ -149,6 +151,8 @@ app.use((err, req, res, next) => {
     return res.status(400).json({ error: msg });
   }
   if (err?.message && /(audio|video|media) files? (are )?allowed/i.test(err.message))
+    return res.status(400).json({ error: err.message });
+  if (err?.message && /PDF files? (are )?allowed/i.test(err.message))
     return res.status(400).json({ error: err.message });
   console.error("[api error]", err);
   res.status(500).json({ error: "Server error. Please try again." });
