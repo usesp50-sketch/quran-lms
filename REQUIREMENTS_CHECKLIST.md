@@ -90,8 +90,9 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 
 - [x] Admin manages the blocked word and phrase list; teachers and students cannot read or change it.
 - [x] Matching ignores capitalisation, accents, Arabic diacritics and punctuation, and works for English, Urdu and Arabic.
-- [x] While a student has the class room open, the student can start the safety monitor; short transcript chunks are checked on the server.
-- [x] Recitation transcripts are checked by the same list as a second path.
+- [x] The safety monitor is invisible: students and teachers see no card or setting. It starts by itself when the class becomes live and stops when the class ends.
+- [x] The server only accepts monitored speech while the class status is live, so nothing is checked or stored before or after the class.
+- [x] Recitation transcripts are checked by the same list as a second path while the class is live.
 - [x] A match saves an alert with class, student, teacher, word, sentence excerpt, language and time, and ignores repeats of the same word within two minutes.
 - [x] Admin sees alerts on the Class safety page and an unread badge in the top bar and navigation, refreshed every 20 seconds.
 - [x] Admin can mark one alert or all alerts as read. Full class transcripts are not stored by this feature.
@@ -131,8 +132,9 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 ## Verification snapshot
 
 - Build: `vite build` passes (about 522 kB JS, 66 kB CSS, PDF worker split out).
-- Tests: phase1 14/14, chat 19/19, recitation 13/13, class PDF 11/11, lesson files 10/10, PDF homework 20/20, class safety 17/17, smoke core 20, smoke p1 24, p2 36, p3 31, p4 94, recordings 37.
-- Browser checks: admin adds and removes a safety word; teacher opens a class PDF, turns on marking, and assigns it as homework; student opens the same PDF with page controls and submits; the student class room shows the safety monitor.
+- Tests: phase1 14/14, chat 19/19, recitation 13/13, class PDF 11/11, lesson files 10/10, PDF homework 20/20, class safety 20/20, smoke core 20, smoke p1 24, p2 36, p3 31, p4 94, recordings 37.
+- Browser checks: admin adds and removes a safety word; teacher opens a class PDF, turns on marking, and assigns it as homework; student opens the same PDF with page controls and submits; the student class room shows the class tabs and no safety controls.
+- Browser checks also confirm that speech outside a live class is ignored and that starting the class enables checks.
 - Live checks: `/api/health` returns `{"ok":true,"db":"connected"}`, Jitsi `meet.element.io`, upload driver `vercel-blob`.
 - Live browser checks: teacher uploads a PDF to Vercel Blob, opens it, shares the page; student sees the shared page and follows page changes.
 - Live lesson check: teacher uploads a lesson PDF to Vercel Blob, the enrolled student opens it, and the teacher removes it.

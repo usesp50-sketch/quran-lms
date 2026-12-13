@@ -229,7 +229,7 @@ Exams (manual results):
 ### Class safety
 
 - `GET|POST /api/safety/words`, `DELETE /api/safety/words/:id` — admin-only blocked word and phrase list
-- `POST /api/safety/classes/:classId/transcript` — a student's browser sends short speech chunks; matching is whole-word, case/accent/diacritic-insensitive
+- `POST /api/safety/classes/:classId/transcript` — the student's browser sends short speech chunks automatically while the class is live; matching is whole-word, case/accent/diacritic-insensitive. Requests are ignored unless the class status is `live`
 - `GET /api/safety/alerts?status=`, `GET /api/safety/summary` — admin-only alert feed and unread count
 - `PATCH /api/safety/alerts/:id`, `POST /api/safety/alerts/read-all` — mark alerts as read
 - A match stores class, student, teacher, word, sentence excerpt, language and time; the same word is not repeated within two minutes, and full transcripts are not stored
@@ -266,7 +266,7 @@ node scripts/test-recitation.mjs    # 13 checks
 node scripts/test-materials.mjs     # 11 checks (class PDF upload + shared page)
 node scripts/test-lesson-files.mjs  # 10 checks (lesson PDF/image/video attachments)
 node scripts/test-homework.mjs      # 20 checks (PDF marks, homework assign/submit/grade)
-node scripts/test-safety.mjs        # 17 checks (blocked words, transcript alerts, admin feed)
+node scripts/test-safety.mjs         # 20 checks (blocked words, live-class alerts, admin feed)
 ```
 
 `test-safety.mjs` removes the alerts it created at the end, so the live admin

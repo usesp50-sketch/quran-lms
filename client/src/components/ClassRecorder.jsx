@@ -45,7 +45,7 @@ function friendlyError(e) {
   }
 }
 
-const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalone = false }, ref) {
+const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, onPhase, standalone = false }, ref) {
   const [phase, setPhase] = useState("idle"); // idle | recording | upload | done
   const [mode, setMode] = useState("screen"); // screen | audio
   const [seconds, setSeconds] = useState(0);
@@ -90,6 +90,10 @@ const ClassRecorder = forwardRef(function ClassRecorder({ cls, onSaved, standalo
     }
     if (previewRef.current) previewRef.current.srcObject = null;
   }
+
+  useEffect(() => {
+    onPhase?.(phase);
+  }, [phase, onPhase]);
 
   useEffect(() => {
     return () => {

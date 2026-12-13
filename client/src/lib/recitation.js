@@ -83,3 +83,31 @@ export function createRecognition(lang = "ar-SA") {
   recognition.maxAlternatives = 1;
   return recognition;
 }
+
+// The safety monitor and the recitation checker both need the microphone's
+// speech recognition, and a browser runs only one at a time. Recitation wins
+// while it is active because its server route also checks the same word list.
+let recitationActive = false;
+const recitationListeners = new Set();
+
+export function setRecitationActive(value) {
+  const next = Boolean(value);
+  if (next === recitationActive) return;
+  recitationActive = next;
+  for (const fn of recitationListeners) {
+    try {
+      fn(next);
+    } catch {
+      // A listener must never break the class.
+    }
+  }
+}
+
+export function isRecitationActive() {
+  return recitationActive;
+}
+
+export function onRecitationActive(fn) {
+  recitationListeners.add(fn);
+  return () => recitationListeners.delete(fn);
+}

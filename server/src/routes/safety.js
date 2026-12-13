@@ -98,6 +98,9 @@ router.post("/classes/:classId/transcript", async (req, res, next) => {
     if (text.length < 2) return res.json({ flagged: [] });
 
     if (req.user.role !== "student") return res.json({ flagged: [] });
+    // Monitoring is bound to the live class: nothing is checked or stored
+    // before the teacher starts the class or after the class ends.
+    if (cls.status !== "live") return res.json({ flagged: [], active: false });
     const flagged = await recordSafetyAlerts(pool, {
       classId,
       studentId: req.user.id,

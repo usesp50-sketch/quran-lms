@@ -55,9 +55,10 @@ export default function ClassRoom() {
   const [extendPrompt, setExtendPrompt] = useState(false);
   const [extending, setExtending] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [tab, setTab] = useState("pdf");
+  const [recPhase, setRecPhase] = useState("idle");
   const joinedRef = useRef(false);
   const recorderRef = useRef(null);
-  const recorderCardRef = useRef(null);
   const extendAskedRef = useRef(false);
   const autoRecTriedRef = useRef(false);
 
@@ -88,6 +89,7 @@ export default function ClassRoom() {
   }, [id]);
 
   useEffect(() => {
+    setTab("pdf");
     setConfirmEnd(false);
     extendAskedRef.current = false;
     autoRecTriedRef.current = false;
@@ -183,10 +185,17 @@ export default function ClassRoom() {
 
   const c = data.class;
   const isManager = user.role === "admin" || (user.role === "teacher" && c.teacher_id === user.id);
+  const isClassTeacher = user.role === "teacher" && c.teacher_id === user.id;
   const ended = c.status === "ended";
   const canSeeRoom =
     data.jitsiDomain && c.room_name && (isManager || data.attendance || data.canJoin);
   const showFrame = canSeeRoom && !ended;
+  const tabs = [
+    ["pdf", "Class PDF"],
+    ["recitation", "Recitation"],
+    ...(isClassTeacher ? [["recording", "Recording"]] : []),
+    ["info", "Info"],
+  ];
 
   async function onJitsiJoined() {
     setMeeting("live");
@@ -284,72 +293,47 @@ export default function ClassRoom() {
 
   return (
     <>
-      <div className="page-actions">
-        <div>
-          <div className="btn-row">
+      <div className="page-actions class-head">
+        <div className="class-head-main">
+          <h2>{c.title}</h2>
+          <div className="class-meta">
             <span className={`status-pill ${c.status === "live" ? "live" : c.status === "ended" ? "completed" : "pending"}`}>
               {c.status === "live" ? "Live" : c.status === "ended" ? "Completed" : "Pending"}
             </span>
-            <span className="badge">{c.type === "one_on_one" ? "1-on-1" : "Batch"}</span>
-          </div>
-          <h2 style={{ marginTop: 8 }}>{c.title}</h2>
-          <div className="muted">
-            {c.course_title} · {fmt(c.scheduled_at)} · {c.duration_min} min
-            {c.duration_min > 30 ? ` (30 + ${c.duration_min - 30} extra)` : ""}
+            <span>{c.course_title}</span>
+            <span className="class-meta-dot" aria-hidden="true" />
+            <span>{fmt(c.scheduled_at)}</span>
+            <span className="class-meta-dot" aria-hidden="true" />
+            <span>
+              {c.duration_min} min
+              {c.duration_min > 30 ? ` (incl. ${c.duration_min - 30} extra)` : ""}
+            </span>
           </div>
         </div>
-        <div className="btn-row">
-          {theater && isManager && (
-            <button
-              className="btn light"
-              onClick={() => recorderCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            >
-              <Icon name="circle" size={11} style={{ verticalAlign: "0", marginRight: 4 }} />
-              Recorder
+        <div className="btn-row class-head-actions">
+          {isClassTeacher && recPhase === "recording" && (
+            <button type="button" className="rec-pill" onClick={() => setTab("recording")}>
+              <i /> Recording
             </button>
           )}
           {showFrame && (
-            <button className="btn light" onClick={() => setTheater((t) => !t)}>
-              {theater ? (
-                <>
-                  <Icon name="minimize" size={15} style={{ verticalAlign: "-2px", marginRight: 5 }} />
-                  Smaller view
-                </>
-              ) : (
-                <>
-                  <Icon name="maximize" size={15} style={{ verticalAlign: "-2px", marginRight: 5 }} />
-                  Bigger view
-                </>
-              )}
+            <button className="btn light small" onClick={() => setTheater((t) => !t)}>
+              {theater ? "Smaller view" : "Bigger view"}
             </button>
           )}
-          {showFrame && (
-            <a
-              className="btn light"
-              href={roomUrl(data.jitsiDomain, c.room_name, user.name)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open in new tab
-            </a>
-          )}
-          <Link className="btn light" to="/classes">
-            Back
-          </Link>
           {isManager && showFrame && (
-            <button className="danger" disabled={ending} onClick={() => setConfirmEnd(true)}>
-              {ending ? "Ending..." : (
-                <>
-                  <Icon name="square" size={11} style={{ verticalAlign: "0", marginRight: 5 }} />
-                  End class
-                </>
-              )}
+            <button className="danger small" disabled={ending} onClick={() => setConfirmEnd(true)}>
+              {ending ? "Ending..." : "End class"}
             </button>
           )}
         </div>
       </div>
 
       {error && <div className="alert">{error}</div>}
+
+      {user.role === "student" && (
+        <SafetyMonitor classId={c.id} active={c.status === "live" && Boolean(data.attendance)} />
+      )}
 
       {confirmEnd && (
         <div className="card">
@@ -391,7 +375,7 @@ export default function ClassRoom() {
                 </span>
                 <h3>Class completed</h3>
                 <p className="muted small">
-                  This class is complete. You can view the recording and attendance below.
+                  Recordings and attendance are under the tabs below.
                 </p>
                 <div className="btn-row">
                   {isManager && (
@@ -402,14 +386,6 @@ export default function ClassRoom() {
                   <Link className="btn light small" to="/classes">
                     Classes
                   </Link>
-                  {isManager && (
-                    <Link
-                      className="btn light small"
-                      to={`/recordings/new?course_id=${c.course_id}&class_id=${c.id}`}
-                    >
-                      + Add recording
-                    </Link>
-                  )}
                 </div>
               </div>
             ) : meeting === "left" ? (
@@ -418,9 +394,7 @@ export default function ClassRoom() {
                   <Icon name="logout" size={26} strokeWidth={1.6} />
                 </span>
                 <h3>You left the meeting</h3>
-                <p className="muted small">
-                  You left the call. Join again — the class is still running.
-                </p>
+                <p className="muted small">The class is still running.</p>
                 <div className="btn-row">
                   <button className="btn small" onClick={rejoin}>
                     Join again
@@ -445,253 +419,284 @@ export default function ClassRoom() {
             )}
           </div>
 
-          <div className="room-side">
-            {isManager && (
-              <div ref={recorderCardRef}>
-                <ClassRecorder
-                  ref={recorderRef}
-                  cls={c}
-                  onSaved={async () => {
-                    try {
-                      const r = await api(`/recordings?class_id=${id}`);
-                      setRecordings(r.recordings || []);
-                    } catch {
-                      // Keep the saved recording even if refreshing the list fails
-                    }
-                  }}
-                />
-              </div>
-            )}
-
-            <ClassMaterialPanel classId={c.id} user={user} isManager={isManager} />
-
-            <RecitationPanel classId={c.id} user={user} isManager={isManager} />
-
-            <SafetyMonitor classId={c.id} user={user} />
-
-            <div className="card">
-              <h3>Class info</h3>
-              <div className="kv">
-                <span>Course</span>
-                <b>{c.course_title}</b>
-              </div>
-              <div className="kv">
-                <span>Teacher</span>
-                <b>{c.teacher_name}</b>
-              </div>
-              {c.student_id && data.class.student_name && (
-                <div className="kv">
-                  <span>Student</span>
-                  <b>{data.class.student_name}</b>
-                </div>
-              )}
-              <div className="kv">
-                <span>Room</span>
-                <b className="small">{c.room_name}</b>
-              </div>
-              <div className="kv">
-                <span>Duration</span>
-                <b>
-                  {c.duration_min} min
-                  {c.duration_min > 30 ? ` (incl. ${c.duration_min - 30} extra)` : ""}
-                </b>
-              </div>
-              <div className="kv">
-                <span>Server</span>
-                <b className="small">{data.jitsiDomain}</b>
-              </div>
-            </div>
-
-            <div className="card">
-              <h3>Camera / Mic</h3>
-              {!deviceTest && (
-                <p className="muted small" style={{ marginTop: 0 }}>
-                  If the mic/camera do not work after joining, test them here first. In the browser address bar, click the lock
-                  icon → Camera/Microphone → <b>Allow</b>, then reload the page.
-                </p>
-              )}
-              {deviceTest === "testing" && <p className="muted small">Checking devices…</p>}
-              {deviceTest && deviceTest !== "testing" && (
-                <div className={`alert ${deviceTest.ok ? "okbox" : ""}`} style={{ marginTop: 0 }}>
-                  {deviceTest.ok ? (
-                    <>
-                      <b>Mic and camera ready</b>
-                      <div className="muted small">
-                        {deviceTest.audio} mic · {deviceTest.video} camera
-                        {deviceTest.names?.length ? ` — ${deviceTest.names.join(", ")}` : ""}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <b>Device problem:</b> {deviceTest.name}
-                      <div className="muted small">
-                        {deviceTest.micOnly
-                          ? "The mic works but no camera was found. If your laptop has no built-in camera, keep the camera off in Jitsi and use the mic only."
-                          : "The browser blocked permission. Click the lock icon in the address bar → Camera/Microphone → Allow, or check Windows Settings → Privacy → Camera/Microphone."}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-              <button className="btn light small" onClick={testDevices} disabled={deviceTest === "testing"}>
-                Test mic &amp; camera
+          <div className="class-tabs" role="tablist" aria-label="Class sections">
+            {tabs.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={tab === value}
+                className={`class-tab${tab === value ? " active" : ""}`}
+                onClick={() => setTab(value)}
+              >
+                {label}
               </button>
+            ))}
+          </div>
+
+          <div className={`class-tab-panel${tab === "pdf" ? "" : " tab-hidden"}`} role="tabpanel">
+            <ClassMaterialPanel classId={c.id} user={user} isManager={isManager} />
+          </div>
+
+          <div className={`class-tab-panel${tab === "recitation" ? "" : " tab-hidden"}`} role="tabpanel">
+            <RecitationPanel classId={c.id} user={user} isManager={isManager} />
+          </div>
+
+          {isClassTeacher && (
+            <div className={`class-tab-panel${tab === "recording" ? "" : " tab-hidden"}`} role="tabpanel">
+              <ClassRecorder
+                ref={recorderRef}
+                cls={c}
+                onPhase={setRecPhase}
+                onSaved={async () => {
+                  try {
+                    const r = await api(`/recordings?class_id=${id}`);
+                    setRecordings(r.recordings || []);
+                  } catch {
+                    // Keep the saved recording even if refreshing the list fails
+                  }
+                }}
+              />
             </div>
+          )}
 
-            {["meet.jit.si", "meet.element.io"].includes(data.jitsiDomain) && (
-              <div className="alert" style={{ marginTop: 0 }}>
-                <b>Note:</b> this is a public fallback server. Self-host Jitsi on your own domain for permanent,
-                unbranded classes with no meeting limit.
-              </div>
-            )}
+          <div className={`class-tab-panel${tab === "info" ? "" : " tab-hidden"}`} role="tabpanel">
+            <div className="info-stack">
 
-            <div className="card">
-              <div className="section-head">
-                <h3>Recordings</h3>
-                {isManager && (
-                  <Link
-                    className="btn light small"
-                    to={`/recordings/new?course_id=${c.course_id}&class_id=${c.id}`}
-                  >
-                    + Add
-                  </Link>
-                )}
-              </div>
-              {recordings.length === 0 ? (
-                <p className="muted small">No recordings for this class yet.</p>
-              ) : (
-                <div className="rec-mini">
-                  {recordings.map((r) => (
-                    <div key={r.id} className="rec-mini-row">
+                <div className="card">
+                  <h3>Class details</h3>
+                  <div className="kv">
+                    <span>Course</span>
+                    <b>{c.course_title}</b>
+                  </div>
+                  <div className="kv">
+                    <span>Teacher</span>
+                    <b>{c.teacher_name}</b>
+                  </div>
+                  {c.student_id && data.class.student_name && (
+                    <div className="kv">
+                      <span>Student</span>
+                      <b>{data.class.student_name}</b>
+                    </div>
+                  )}
+                  <div className="kv">
+                    <span>Time</span>
+                    <b className="small">{fmt(c.scheduled_at)}</b>
+                  </div>
+                  <div className="kv">
+                    <span>Duration</span>
+                    <b>
+                      {c.duration_min} min
+                      {c.duration_min > 30 ? ` (incl. ${c.duration_min - 30} extra)` : ""}
+                    </b>
+                  </div>
+                  <div className="kv">
+                    <span>Room</span>
+                    <b className="small">{c.room_name}</b>
+                  </div>
+                  {showFrame && (
+                    <div className="btn-row" style={{ marginTop: 14 }}>
                       <a
-                        className="rec-mini-thumb"
-                        href={r.watch_url || r.youtube_url || "#"}
+                        className="btn light small"
+                        href={roomUrl(data.jitsiDomain, c.room_name, user.name)}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {r.youtube_id ? (
-                          <img src={`https://img.youtube.com/vi/${r.youtube_id}/mqdefault.jpg`} alt="" loading="lazy" />
-                        ) : (
-                          <span className="rec-mini-ph">
-                            <Icon name="play" size={15} />
-                          </span>
-                        )}
+                        Open call in a new tab
                       </a>
-                      <div className="rec-mini-info">
-                        <a href={r.watch_url || r.youtube_url || "#"} target="_blank" rel="noreferrer">
-                          <b>{r.title}</b>
-                        </a>
-                        <span className="muted small">
-                          {r.source === "upload" ? `MP4${r.is_audio ? " audio" : ""} · ` : "YouTube · "}
-                          {r.duration_min
-                            ? `${r.duration_min} min`
-                            : new Date(r.created_at).toLocaleDateString("en-GB")}
-                        </span>
+                    </div>
+                  )}
+                </div>
+
+                {isManager && (
+                  <div className="card">
+                    <h3>Attendance</h3>
+                    {!attLoaded ? (
+                      <p className="muted small">Loading attendance...</p>
+                    ) : attendance.length === 0 ? (
+                      <p className="muted small">No enrolled students.</p>
+                    ) : (
+                      <div className="att-list">
+                        {attendance.map((s) => (
+                          <div className="att-row" key={s.student_id}>
+                            <div>
+                              <b>{s.name}</b>
+                              <div className="muted small">
+                                {s.status === "not_marked" ? "not marked" : s.status}
+                              </div>
+                            </div>
+                            <div className="btn-row">
+                              <button
+                                className="small ok"
+                                disabled={busyStudent === s.student_id}
+                                onClick={() => mark(s.student_id, "present")}
+                              >
+                                P
+                              </button>
+                              <button
+                                className="small danger"
+                                disabled={busyStudent === s.student_id}
+                                onClick={() => mark(s.student_id, "absent")}
+                              >
+                                A
+                              </button>
+                              <button
+                                className="small light"
+                                disabled={busyStudent === s.student_id}
+                                onClick={() => mark(s.student_id, "late")}
+                              >
+                                L
+                              </button>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                      {r.source === "upload" && r.id && (
-                        <a
-                          className="btn light small"
-                          href={`/api/recordings/${r.id}/download?token=${encodeURIComponent(getToken() || "")}`}
-                          download
-                          title="Download MP4"
-                        >
-                          <Icon name="download" size={14} />
-                        </a>
+                    )}
+                  </div>
+                )}
+
+                {user.role === "student" && (
+                  <div className="card">
+                    <h3>Your attendance</h3>
+                    {data.attendance ? (
+                      <>
+                        <span className={`badge st-${data.attendance.status === "present" ? "active" : "pending"}`}>
+                          {data.attendance.status}
+                        </span>
+                        <p className="muted small">
+                          Marked: {new Date(data.attendance.joined_at).toLocaleTimeString("en-GB")}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="muted small">Not marked yet. Join during the class.</p>
+                    )}
+                  </div>
+                )}
+
+                <div className="card">
+                  <div className="section-head">
+                    <h3>Recordings</h3>
+                    {isManager && (
+                      <Link
+                        className="btn light small"
+                        to={`/recordings/new?course_id=${c.course_id}&class_id=${c.id}`}
+                      >
+                        + Add
+                      </Link>
+                    )}
+                  </div>
+                  {recordings.length === 0 ? (
+                    <p className="muted small" style={{ margin: 0 }}>
+                      No recordings for this class yet.
+                    </p>
+                  ) : (
+                    <div className="rec-mini">
+                      {recordings.map((r) => (
+                        <div key={r.id} className="rec-mini-row">
+                          <a
+                            className="rec-mini-thumb"
+                            href={r.watch_url || r.youtube_url || "#"}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {r.youtube_id ? (
+                              <img src={`https://img.youtube.com/vi/${r.youtube_id}/mqdefault.jpg`} alt="" loading="lazy" />
+                            ) : (
+                              <span className="rec-mini-ph">
+                                <Icon name="play" size={15} />
+                              </span>
+                            )}
+                          </a>
+                          <div className="rec-mini-info">
+                            <a href={r.watch_url || r.youtube_url || "#"} target="_blank" rel="noreferrer">
+                              <b>{r.title}</b>
+                            </a>
+                            <span className="muted small">
+                              {r.source === "upload" ? `MP4${r.is_audio ? " audio" : ""} · ` : "YouTube · "}
+                              {r.duration_min
+                                ? `${r.duration_min} min`
+                                : new Date(r.created_at).toLocaleDateString("en-GB")}
+                            </span>
+                          </div>
+                          {r.source === "upload" && r.id && (
+                            <a
+                              className="btn light small"
+                              href={`/api/recordings/${r.id}/download?token=${encodeURIComponent(getToken() || "")}`}
+                              download
+                              title="Download MP4"
+                            >
+                              <Icon name="download" size={14} />
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {reschedule && (
+                  <div className="card">
+                    <h3>Reschedule request</h3>
+                    <p className="muted small" style={{ marginTop: 0 }}>
+                      {reschedule.status === "pending"
+                        ? "Waiting for your teacher to accept."
+                        : `Your teacher marked this request as ${reschedule.status}.`}
+                      <br />
+                      Requested time: <b>{fmt(reschedule.requested_time)}</b>
+                    </p>
+                    <span
+                      className={`status-pill ${
+                        reschedule.status === "accepted"
+                          ? "completed"
+                          : reschedule.status === "pending"
+                            ? "pending"
+                            : "cancelled"
+                      }`}
+                    >
+                      {reschedule.status}
+                    </span>
+                  </div>
+                )}
+
+                <div className="card">
+                  <h3>Camera and mic</h3>
+                  <p className="muted small" style={{ marginTop: 0 }}>
+                    Use this test if your camera or microphone does not work after joining.
+                  </p>
+                  {deviceTest === "testing" && <p className="muted small">Checking devices…</p>}
+                  {deviceTest && deviceTest !== "testing" && (
+                    <div className={`alert ${deviceTest.ok ? "okbox" : ""}`} style={{ marginTop: 0 }}>
+                      {deviceTest.ok ? (
+                        <>
+                          <b>Camera and mic ready</b>
+                          <div className="muted small">
+                            {deviceTest.audio} mic · {deviceTest.video} camera
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <b>Device problem:</b> {deviceTest.name}
+                          <div className="muted small">
+                            {deviceTest.micOnly
+                              ? "The mic works but no camera was found. Keep the camera off in the call."
+                              : "Allow camera and microphone from the lock icon in the address bar, then try again."}
+                          </div>
+                        </>
                       )}
                     </div>
-                  ))}
+                  )}
+                  <button className="btn light small" onClick={testDevices} disabled={deviceTest === "testing"}>
+                    Test camera and mic
+                  </button>
                 </div>
-              )}
-            </div>
 
-            {reschedule && (
-              <div className="card">
-                <h3>Reschedule request</h3>
-                <p className="muted small" style={{ marginTop: 0 }}>
-                  {reschedule.status === "pending"
-                    ? "Waiting for your teacher to accept."
-                    : `Your teacher marked this request as ${reschedule.status}.`}
-                  <br />
-                  Requested time: <b>{fmt(reschedule.requested_time)}</b>
-                </p>
-                <span
-                  className={`status-pill ${
-                    reschedule.status === "accepted"
-                      ? "completed"
-                      : reschedule.status === "pending"
-                        ? "pending"
-                        : "cancelled"
-                  }`}
-                >
-                  {reschedule.status}
-                </span>
-              </div>
-            )}
-
-            {user.role === "student" && (
-              <div className="card">
-                <h3>Your attendance</h3>
-                {data.attendance ? (
-                  <>
-                    <span className={`badge st-${data.attendance.status === "present" ? "active" : "pending"}`}>
-                      {data.attendance.status}
-                    </span>
-                    <p className="muted small">
-                      Marked: {new Date(data.attendance.joined_at).toLocaleTimeString("en-GB")}
-                    </p>
-                  </>
-                ) : (
-                  <p className="muted small">Not marked yet. Join during the class.</p>
+                {["meet.jit.si", "meet.element.io"].includes(data.jitsiDomain) && (
+                  <p className="muted small" style={{ margin: 0 }}>
+                    This class runs on a public Jitsi server. Self-hosted Jitsi is the production setup.
+                  </p>
                 )}
               </div>
-            )}
-
-            {isManager && (
-              <div className="card">
-                <h3>Attendance</h3>
-                {!attLoaded ? (
-                  <p className="muted small">Loading attendance...</p>
-                ) : attendance.length === 0 ? (
-                  <p className="muted small">No enrolled students.</p>
-                ) : null}
-                <div className="att-list">
-                  {attendance.map((s) => (
-                    <div className="att-row" key={s.student_id}>
-                      <div>
-                        <b>{s.name}</b>
-                        <div className="muted small">
-                          {s.status === "not_marked" ? "not marked" : s.status}
-                        </div>
-                      </div>
-                      <div className="btn-row">
-                        <button
-                          className="small ok"
-                          disabled={busyStudent === s.student_id}
-                          onClick={() => mark(s.student_id, "present")}
-                        >
-                          P
-                        </button>
-                        <button
-                          className="small danger"
-                          disabled={busyStudent === s.student_id}
-                          onClick={() => mark(s.student_id, "absent")}
-                        >
-                          A
-                        </button>
-                        <button
-                          className="small light"
-                          disabled={busyStudent === s.student_id}
-                          onClick={() => mark(s.student_id, "late")}
-                        >
-                          L
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+            </div>
         </div>
       )}
 

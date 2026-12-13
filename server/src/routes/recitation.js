@@ -183,7 +183,7 @@ router.post("/classes/:classId/live", async (req, res, next) => {
   try {
     const classId = parseId(req.params.classId);
     if (!classId) return res.status(400).json({ error: "Invalid class." });
-    const { allowed } = await classAccess(req.user, classId);
+    const { cls, allowed } = await classAccess(req.user, classId);
     if (!allowed) return res.status(403).json({ error: "You are not allowed to open this class." });
 
     const allowedStatus = ["idle", "listening", "matched", "wrong_line", "paused"];
@@ -220,9 +220,9 @@ router.post("/classes/:classId/live", async (req, res, next) => {
       );
     }
 
-    // The same microphone transcript is checked against the admin safety list.
-    if (req.user.role === "student" && transcript.length > 1) {
-      const { cls } = await classAccess(req.user, classId);
+    // The same microphone transcript is checked against the admin safety list,
+    // but only while the class is live.
+    if (req.user.role === "student" && transcript.length > 1 && cls?.status === "live") {
       await recordSafetyAlerts(pool, {
         classId,
         studentId: req.user.id,

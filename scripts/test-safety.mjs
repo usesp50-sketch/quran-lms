@@ -78,6 +78,26 @@ check("admin lists the blocked words", words.status === 200 && (words.data.words
 const studentWords = await call("/safety/words", { token: student });
 check("students cannot read the word list", studentWords.status === 403);
 
+// Monitoring only runs while the class is live.
+const originalStatus = studentClasses.find((c) => c.id === classId)?.status || "scheduled";
+if (originalStatus !== "live") {
+  const outside = await call(`/safety/classes/${classId}/transcript`, {
+    token: student,
+    method: "POST",
+    body: { text: "This sentence has contempt testword inside it.", language: "en-US" },
+  });
+  check(
+    "speech outside a live class is ignored",
+    outside.status === 200 && (outside.data.flagged || []).length === 0
+  );
+  const started = await call(`/classes/${classId}/status`, {
+    token: teacher,
+    method: "PATCH",
+    body: { status: "live" },
+  });
+  check("teacher starts the class for the monitor", started.status === 200);
+}
+
 const hit = await call(`/safety/classes/${classId}/transcript`, {
   token: student,
   method: "POST",
@@ -136,6 +156,15 @@ const afterDelete = await call(`/safety/classes/${classId}/transcript`, {
   body: { text: "contempt testword is allowed again", language: "en-US" },
 });
 check("removed word no longer raises an alert", (afterDelete.data.flagged || []).length === 0);
+
+if (originalStatus !== "live") {
+  const restored = await call(`/classes/${classId}/status`, {
+    token: teacher,
+    method: "PATCH",
+    body: { status: originalStatus },
+  });
+  check("class status restored after the test", restored.status === 200);
+}
 
 // Remove the alerts this test created so they do not appear on the live admin screen.
 const serverDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../server");

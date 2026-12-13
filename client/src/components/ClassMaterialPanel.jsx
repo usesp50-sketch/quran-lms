@@ -187,8 +187,12 @@ export default function ClassMaterialPanel({ classId, user, isManager }) {
   return (
     <>
       <div className="card material-card">
-        <div className="section-head">
-          <h3>Class PDF</h3>
+        <div className="section-head material-head">
+          <p className="muted small" style={{ margin: 0 }}>
+            {isManager
+              ? "Upload the Quran page, lesson book or worksheet and open it in class. Students follow the page you turn to."
+              : "Your teacher can share a Quran page or lesson PDF here. The page follows your teacher's view."}
+          </p>
           {isManager && (
             <button className="btn light small" onClick={() => setShowUpload(true)}>
               <Icon name="plus" size={13} style={{ verticalAlign: "-2px", marginRight: 5 }} />
@@ -196,12 +200,6 @@ export default function ClassMaterialPanel({ classId, user, isManager }) {
             </button>
           )}
         </div>
-
-        <p className="muted small" style={{ marginTop: 0 }}>
-          {isManager
-            ? "Upload the Quran page, lesson book or worksheet and open it in class. Students follow the page you turn to."
-            : "Your teacher can share a Quran page or lesson PDF here. The page follows your teacher's view."}
-        </p>
 
         {loading && <p className="muted small">Loading PDFs…</p>}
         {error && <div className="alert">{error}</div>}

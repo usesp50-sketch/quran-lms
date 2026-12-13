@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import Icon from "./Icon";
-import { createRecognition, isSpeechSupported, matchLine } from "../lib/recitation";
+import { createRecognition, isSpeechSupported, matchLine, setRecitationActive } from "../lib/recitation";
 import { openPdf, renderPdfPage } from "../lib/pdfPage";
 
 const STATUS_LABEL = {
@@ -140,6 +140,7 @@ export default function RecitationPanel({ classId, user, isManager }) {
   useEffect(() => {
     return () => {
       listeningRef.current = false;
+      setRecitationActive(false);
       clearTimeout(restartTimerRef.current);
       try {
         recognitionRef.current?.abort();
@@ -256,6 +257,7 @@ export default function RecitationPanel({ classId, user, isManager }) {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         listeningRef.current = false;
         setListening(false);
+        setRecitationActive(false);
         setError("Microphone permission was blocked. Allow the microphone and try again.");
       } else if (event.error === "network") {
         setError("Speech recognition lost the network connection. Check your internet and try again.");
@@ -275,8 +277,10 @@ export default function RecitationPanel({ classId, user, isManager }) {
     };
 
     try {
+      setRecitationActive(true);
       recognition.start();
     } catch {
+      setRecitationActive(false);
       setError("Could not start the microphone. Close other apps using it and try again.");
       listeningRef.current = false;
       setListening(false);
@@ -285,6 +289,7 @@ export default function RecitationPanel({ classId, user, isManager }) {
 
   function stopListening() {
     listeningRef.current = false;
+    setRecitationActive(false);
     clearTimeout(restartTimerRef.current);
     setListening(false);
     try {

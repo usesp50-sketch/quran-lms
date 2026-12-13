@@ -295,7 +295,6 @@ export default function Classes() {
         .sort((a, b) => toUtcDate(b.scheduled_at) - toUtcDate(a.scheduled_at)),
     [classes]
   );
-  const rows = tab === "pending" ? pending : tab === "done" ? done : [...pending, ...done];
   const activeAssignments = assignments.filter((a) => a.is_active);
   const stoppedAssignments = assignments.filter((a) => !a.is_active);
 
@@ -382,49 +381,53 @@ export default function Classes() {
         </section>
       )}
 
-      <div className="seg-tabs" style={{ marginBottom: 16 }}>
-        <button className={tab === "pending" ? "active" : ""} onClick={() => setTab("pending")}>
-          Today &amp; upcoming {pending.length ? `· ${pending.length}` : ""}
-        </button>
-        <button className={tab === "done" ? "active" : ""} onClick={() => setTab("done")}>
-          Completed
-        </button>
-        <button className={tab === "all" ? "active" : ""} onClick={() => setTab("all")}>
-          All
-        </button>
-      </div>
+      <details className="fold-card">
+        <summary>
+          <span>Upcoming classes</span>
+          <span className="fold-count">{pending.length}</span>
+        </summary>
+        {pending.length === 0 ? (
+          <p className="muted small fold-empty">No upcoming classes.</p>
+        ) : (
+          <div className="class-list">
+            {pending.map((c) => (
+              <ClassCard
+                key={c.id}
+                c={c}
+                user={user}
+                canManage={canManage}
+                cutoffHours={cutoffHours}
+                onDelete={remove}
+                onReschedule={openReschedule}
+              />
+            ))}
+          </div>
+        )}
+      </details>
 
-      {loading ? (
-        <div className="card muted">Loading classes…</div>
-      ) : rows.length === 0 ? (
-        <div className="section-card empty">
-          <span className="empty-ic">
-            <Icon name="calendar" size={34} />
-          </span>
-          {tab === "done" ? "No completed classes yet." : "No class rooms here yet."}
-          {isTeacher && (
-            <div style={{ marginTop: 14 }}>
-              <Link className="btn" to="/classes/new">
-                Assign a daily class
-              </Link>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="class-list">
-          {rows.map((c) => (
-            <ClassCard
-              key={c.id}
-              c={c}
-              user={user}
-              canManage={canManage}
-              cutoffHours={cutoffHours}
-              onDelete={remove}
-              onReschedule={openReschedule}
-            />
-          ))}
-        </div>
-      )}
+      <details className="fold-card">
+        <summary>
+          <span>Past classes</span>
+          <span className="fold-count">{done.length}</span>
+        </summary>
+        {done.length === 0 ? (
+          <p className="muted small fold-empty">No past classes yet.</p>
+        ) : (
+          <div className="class-list">
+            {done.map((c) => (
+              <ClassCard
+                key={c.id}
+                c={c}
+                user={user}
+                canManage={canManage}
+                cutoffHours={cutoffHours}
+                onDelete={remove}
+                onReschedule={openReschedule}
+              />
+            ))}
+          </div>
+        )}
+      </details>
 
       {rescheduleFor && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">

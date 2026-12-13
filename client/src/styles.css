@@ -630,8 +630,8 @@ button.gold { background: var(--gold); color: #1c1608; }
 
 .class-room {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
   align-items: start;
 }
 .room-frame {
@@ -639,11 +639,91 @@ button.gold { background: var(--gold); color: #1c1608; }
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--line);
-  height: 70vh;
-  min-height: 420px;
+  height: 60vh;
+  min-height: 380px;
 }
 .room-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
 .room-side { display: grid; gap: 12px; }
+
+/* class page: one clear column, secondary details behind tabs */
+.class-head-main { min-width: 0; }
+.class-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.class-meta-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #c3cec7;
+}
+.class-head-actions { align-self: center; }
+
+.class-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 4px;
+  background: #e9efe9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  scrollbar-width: thin;
+}
+.class-tab {
+  flex: 0 0 auto;
+  background: transparent;
+  color: #4f665c;
+  border: 0;
+  border-radius: 7px;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.class-tab:hover { background: rgba(255, 255, 255, 0.65); opacity: 1; }
+.class-tab.active {
+  background: #fff;
+  color: var(--dark);
+  box-shadow: 0 1px 3px rgba(15, 46, 38, 0.13);
+}
+.class-tab-panel { display: grid; gap: 14px; }
+.class-tab-panel.tab-hidden { display: none; }
+.class-tab-panel > .card { margin: 0; }
+
+.material-head { align-items: flex-start; }
+.material-head p { max-width: 62ch; line-height: 1.5; }
+
+.info-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.rec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #f7e3df;
+  color: #9e2f22;
+  border: 1px solid #ecc9c3;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rec-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b3271b;
+  animation: pulse 1.3s infinite;
+}
 
 .kv {
   display: flex;
@@ -2623,11 +2703,7 @@ textarea:focus-visible,
 }
 .hw-student input { accent-color: var(--brand); }
 
-/* ================= class safety ================= */
-.safety-card { border-left: 3px solid var(--gold); }
-.safety-start { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.safety-start select { max-width: 160px; }
-
+/* ================= class safety (admin) ================= */
 .safety-grid {
   display: grid;
   grid-template-columns: minmax(260px, 0.85fr) minmax(320px, 1.15fr);
