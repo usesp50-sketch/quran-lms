@@ -19,6 +19,7 @@ export default function More() {
     {
       title: "Learning",
       items: [
+        ["/homework", "book", "Homework", "Marked PDF homework"],
         ["/courses", "book", "Courses", "Lessons and curriculum"],
         ["/recordings", "playSquare", "Recordings", "Watch past classes"],
         ["/quizzes", "chart", "Quizzes", "Practice and score"],
@@ -32,6 +33,7 @@ export default function More() {
         ["/classes", "video", "Classes", "Your 30-minute classes"],
         ...(user.role === "student" ? [] : [["/students", "users", "Students", "Profiles and progress"]]),
         ...(user.role === "student" ? [] : [["/admin/enrollments", "folder", "Enrollments", "Course requests"]]),
+        ...(user.role === "admin" ? [["/admin/safety", "alert", "Class safety", "Flagged words and alerts"]] : []),
         ...(user.role === "admin" ? [["/admin/users", "sliders", "Users", "Approvals and roles"]] : []),
       ],
     },

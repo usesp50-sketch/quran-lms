@@ -24,6 +24,8 @@ import QuizDetail from "./pages/QuizDetail";
 import Assignments from "./pages/Assignments";
 import AssignmentForm from "./pages/AssignmentForm";
 import AssignmentDetail from "./pages/AssignmentDetail";
+import Homework from "./pages/Homework";
+import HomeworkDetail from "./pages/HomeworkDetail";
 import Exams from "./pages/Exams";
 import ExamForm from "./pages/ExamForm";
 import ExamDetail from "./pages/ExamDetail";
@@ -32,6 +34,7 @@ import StudentProfile from "./pages/StudentProfile";
 import Messages from "./pages/Messages";
 import More from "./pages/More";
 import Profile from "./pages/Profile";
+import Safety from "./pages/Safety";
 
 function Protected() {
   const { user } = useAuth();
@@ -116,11 +119,14 @@ export default function App() {
           <Route path="/quizzes/:id" element={<QuizDetail />} />
           <Route path="/assignments" element={<Assignments />} />
           <Route path="/assignments/:id" element={<AssignmentDetail />} />
+          <Route path="/homework" element={<Homework />} />
+          <Route path="/homework/:id" element={<HomeworkDetail />} />
           <Route path="/exams" element={<Exams />} />
           <Route path="/exams/:id" element={<ExamDetail />} />
 
           <Route element={<AdminOnly />}>
             <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="/admin/safety" element={<Safety />} />
           </Route>
         </Route>
       </Route>

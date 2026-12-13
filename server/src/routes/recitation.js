@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { pool } from "../db.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { recordSafetyAlerts } from "../safety.js";
 
 const router = Router();
 
@@ -217,6 +218,19 @@ router.post("/classes/:classId/live", async (req, res, next) => {
           cleanText(req.body?.heard_text, 255),
         ]
       );
+    }
+
+    // The same microphone transcript is checked against the admin safety list.
+    if (req.user.role === "student" && transcript.length > 1) {
+      const { cls } = await classAccess(req.user, classId);
+      await recordSafetyAlerts(pool, {
+        classId,
+        studentId: req.user.id,
+        teacherId: cls?.teacher_id,
+        text: transcript,
+        language: "ar",
+        source: "recitation",
+      }).catch(() => {});
     }
 
     const [[state]] = await pool.query(

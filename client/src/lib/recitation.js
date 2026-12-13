@@ -73,11 +73,11 @@ export function isSpeechSupported() {
   return typeof window !== "undefined" && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 }
 
-export function createRecognition() {
+export function createRecognition(lang = "ar-SA") {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Speech) return null;
   const recognition = new Speech();
-  recognition.lang = "ar-SA";
+  recognition.lang = lang;
   recognition.continuous = true;
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;

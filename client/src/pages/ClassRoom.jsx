@@ -8,6 +8,7 @@ import ClassMaterialPanel from "../components/ClassMaterialPanel";
 import Icon from "../components/Icon";
 import JitsiRoom from "../components/JitsiRoom";
 import RecitationPanel from "../components/RecitationPanel";
+import SafetyMonitor from "../components/SafetyMonitor";
 
 const toUtcDate = (d) =>
   new Date(String(d).trim().endsWith("Z") ? d : `${String(d).trim().replace(" ", "T")}Z`);
@@ -465,6 +466,8 @@ export default function ClassRoom() {
             <ClassMaterialPanel classId={c.id} user={user} isManager={isManager} />
 
             <RecitationPanel classId={c.id} user={user} isManager={isManager} />
+
+            <SafetyMonitor classId={c.id} user={user} />
 
             <div className="card">
               <h3>Class info</h3>

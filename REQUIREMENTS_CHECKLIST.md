@@ -1,6 +1,6 @@
 # Requirements Checklist
 
-Last verified: 11 December 2026
+Last verified: 13 December 2026
 Live app: **https://quran-lms-live.vercel.app**
 
 Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ ]` not started.
@@ -52,6 +52,7 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 - [x] The heard line is highlighted green, the expected line is marked, and a wrong line turns red.
 - [x] Teacher sees the same page live with a wrong-line alert and the recent alert list.
 - [x] Admin can watch the recitation state silently.
+- [x] Highlighting is line-level: the tracked line box turns green when it matches the expected line, and red when the student reads a different line. Individual words inside the line are not highlighted separately.
 - [~] Scanned/image-only PDFs cannot be line-highlighted because they have no text layer. These now use the Class PDF viewer instead; the recitation dialog explains this.
 
 ## 5. Lesson materials
@@ -75,13 +76,33 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 - [x] Class PDF is separate from the recitation page check, so a scanned book still displays normally.
 - [~] Uploaded PDFs are stored in Vercel Blob as unguessable public URLs (the list itself is login and class scoped). A private blob store can replace this later if required.
 
-## 7. Fees and payments
+## 7. PDF homework and marking
+
+- [x] Teacher marks the class PDF in the viewer: gold highlighter and green pen, with Undo and Clear.
+- [x] Marks are stored per PDF page in normalised coordinates, so they line up on desktop and mobile.
+- [x] Teacher presses **Assign as homework** from the marked page, chooses students, pages, instructions and an optional due date.
+- [x] Students open the same PDF with the teacher's marks visible, then press **Mark as done** to submit.
+- [x] Teacher sees submitted work, records marks out of 100 and writes feedback; students see the review.
+- [x] Homework list and detail pages work for teacher, student and admin; only the class teacher or admin can grade or delete.
+- [x] Existing Tilawat (audio recitation) homework remains separate and unchanged.
+
+## 8. Class safety and abusive words
+
+- [x] Admin manages the blocked word and phrase list; teachers and students cannot read or change it.
+- [x] Matching ignores capitalisation, accents, Arabic diacritics and punctuation, and works for English, Urdu and Arabic.
+- [x] While a student has the class room open, the student can start the safety monitor; short transcript chunks are checked on the server.
+- [x] Recitation transcripts are checked by the same list as a second path.
+- [x] A match saves an alert with class, student, teacher, word, sentence excerpt, language and time, and ignores repeats of the same word within two minutes.
+- [x] Admin sees alerts on the Class safety page and an unread badge in the top bar and navigation, refreshed every 20 seconds.
+- [x] Admin can mark one alert or all alerts as read. Full class transcripts are not stored by this feature.
+
+## 9. Fees and payments
 
 - [x] Fees/payment screens removed from the interface.
 - [x] Fees/payment API routes removed; requests return 404.
 - [x] Existing payment data is hidden in the database, not deleted.
 
-## 8. Security and access
+## 10. Security and access
 
 - [x] JWT authentication on API routes; role checks on every management action.
 - [x] Students only see their own enrolled courses, classes, recordings and correct class student.
@@ -93,7 +114,7 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 - [x] HTTPS on the hosted app; camera/microphone permissions limited to the app and Jitsi origins.
 - [~] Production hardening still depends on a client-owned VPS, self-hosted Jitsi and rotating secrets.
 
-## 9. Hosting and delivery
+## 11. Hosting and delivery
 
 - [x] Permanent public HTTPS link: **https://quran-lms-live.vercel.app**
 - [x] Health, config, login and new build verified after deployment.
@@ -109,8 +130,9 @@ Legend: `[x]` complete and verified, `[~]` works but has a known limitation, `[ 
 
 ## Verification snapshot
 
-- Build: `vite build` passes (about 492 kB JS, 61 kB CSS, PDF worker split out).
-- Tests: phase1 14/14, chat 19/19, recitation 13/13, class PDF 11/11, lesson files 10/10, smoke core 20, smoke p1 24, p2 36, p3 31, p4 94, recordings 37.
+- Build: `vite build` passes (about 522 kB JS, 66 kB CSS, PDF worker split out).
+- Tests: phase1 14/14, chat 19/19, recitation 13/13, class PDF 11/11, lesson files 10/10, PDF homework 20/20, class safety 17/17, smoke core 20, smoke p1 24, p2 36, p3 31, p4 94, recordings 37.
+- Browser checks: admin adds and removes a safety word; teacher opens a class PDF, turns on marking, and assigns it as homework; student opens the same PDF with page controls and submits; the student class room shows the safety monitor.
 - Live checks: `/api/health` returns `{"ok":true,"db":"connected"}`, Jitsi `meet.element.io`, upload driver `vercel-blob`.
 - Live browser checks: teacher uploads a PDF to Vercel Blob, opens it, shares the page; student sees the shared page and follows page changes.
 - Live lesson check: teacher uploads a lesson PDF to Vercel Blob, the enrolled student opens it, and the teacher removes it.

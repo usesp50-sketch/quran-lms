@@ -29,7 +29,10 @@ const PAGE_TITLES = [
   [/^\/recordings/, "Recordings"],
   [/^\/quizzes/, "Quizzes"],
   [/^\/assignments/, "Tilawat"],
+  [/^\/homework\/[^/]+$/, "Homework"],
+  [/^\/homework$/, "Homework"],
   [/^\/exams/, "Exams"],
+  [/^\/admin\/safety$/, "Class safety"],
   [/^\/admin\/users$/, "Users"],
   [/^\/admin\/enrollments$/, "Enrollments"],
   [/^\/messages$/, "Messages"],
@@ -46,9 +49,10 @@ function titleFor(path) {
 function parentFor(path) {
   if (path === "/profile") return "/";
   if (path === "/admin/enrollments") return "/more";
+  if (path === "/admin/safety") return "/more";
   if (path === "/classes/new") return "/classes";
   if (path.startsWith("/class-assignments/")) return "/classes";
-  for (const section of ["courses", "recordings", "quizzes", "assignments", "exams"]) {
+  for (const section of ["courses", "recordings", "quizzes", "assignments", "homework", "exams"]) {
     if (path === `/${section}`) return "/more";
     if (path.startsWith(`/${section}/`)) return `/${section}`;
   }
@@ -61,6 +65,7 @@ export default function Layout() {
   const location = useLocation();
   const [pendingReschedules, setPendingReschedules] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
+  const [safetyUnread, setSafetyUnread] = useState(0);
 
   useEffect(() => {
     if (user?.role !== "teacher" && user?.role !== "admin") return;
@@ -88,6 +93,23 @@ export default function Layout() {
     };
   }, [user?.role, location.pathname]);
 
+  useEffect(() => {
+    if (user?.role !== "admin") return undefined;
+    let cancelled = false;
+    const load = () =>
+      api("/safety/summary")
+        .then((d) => {
+          if (!cancelled) setSafetyUnread(Number(d.unread || 0));
+        })
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 20000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [user?.role, location.pathname]);
+
   function handleLogout() {
     logout();
     navigate("/login");
@@ -109,11 +131,13 @@ export default function Layout() {
   const learnNav = [
     { to: "/quizzes", icon: "chart", label: "Quizzes" },
     { to: "/assignments", icon: "mic", label: "Tilawat" },
+    { to: "/homework", icon: "book", label: "Homework" },
     { to: "/exams", icon: "chart", label: "Exams" },
   ];
 
   const manageNav = [
     ...(isTeacher || isAdmin ? [{ to: "/admin/enrollments", icon: "folder", label: "Enrollments" }] : []),
+    ...(isAdmin ? [{ to: "/admin/safety", icon: "alert", label: "Class safety", badge: safetyUnread }] : []),
     ...(isAdmin ? [{ to: "/admin/users", icon: "sliders", label: "Users" }] : []),
   ];
 
@@ -121,7 +145,7 @@ export default function Layout() {
     ? [
         { to: "/", icon: "home", label: "Home", end: true },
         { to: "/classes", icon: "video", label: "Classes" },
-        { to: "/students", icon: "users", label: "Students" },
+        { to: "/homework", icon: "book", label: "Homework" },
         { to: "/messages", icon: "chat", label: "Messages", badge: chatUnread },
         { to: "/more", icon: "ellipsis", label: "More" },
       ]
@@ -130,14 +154,14 @@ export default function Layout() {
           { to: "/", icon: "home", label: "Home", end: true },
           { to: "/classes", icon: "video", label: "Classes" },
           { to: "/students", icon: "users", label: "Students" },
-          { to: "/admin/users", icon: "sliders", label: "Users" },
+          { to: "/admin/safety", icon: "alert", label: "Safety", badge: safetyUnread },
           { to: "/more", icon: "ellipsis", label: "More" },
         ]
       : [
           { to: "/", icon: "home", label: "Home", end: true },
           { to: "/classes", icon: "video", label: "Classes" },
+          { to: "/homework", icon: "book", label: "Homework" },
           { to: "/messages", icon: "chat", label: "Messages", badge: chatUnread },
-          { to: "/recordings", icon: "playSquare", label: "Recordings" },
           { to: "/more", icon: "ellipsis", label: "More" },
         ];
 
@@ -194,6 +218,7 @@ export default function Layout() {
                 <Icon name={item.icon} size={18} />
               </span>
               {item.label}
+              {item.badge > 0 && <span className="nav-badge">{item.badge}</span>}
             </NavLink>
           ))}
 
@@ -204,6 +229,7 @@ export default function Layout() {
                 <Icon name={item.icon} size={18} />
               </span>
               {item.label}
+              {item.badge > 0 && <span className="nav-badge">{item.badge}</span>}
             </NavLink>
           ))}
         </nav>
@@ -232,6 +258,16 @@ export default function Layout() {
               <h1 key={path}>{title}</h1>
             </div>
             <div className="app-topbar-right">
+              {isAdmin && (
+                <NavLink
+                  className="topbar-bell"
+                  to="/admin/safety"
+                  aria-label={`Safety alerts${safetyUnread ? `, ${safetyUnread} new` : ""}`}
+                >
+                  <Icon name="bell" size={18} />
+                  {safetyUnread > 0 && <span className="bell-badge">{safetyUnread > 99 ? "99+" : safetyUnread}</span>}
+                </NavLink>
+              )}
               <span className="role-chip">{user?.role}</span>
               <NavLink className="app-avatar-link" to="/profile" aria-label="Profile">
                 <span className="avatar">{initials(user?.name)}</span>

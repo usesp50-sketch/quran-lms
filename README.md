@@ -211,8 +211,29 @@ Exams (manual results):
 - `POST /api/materials/classes/:classId` — class teacher/admin uploads a PDF (50 MB limit); local driver uses multipart, hosted uses Vercel Blob
 - `GET|POST /api/materials/classes/:classId/live` — shared page state; the teacher changes it, students follow
 - `DELETE /api/materials/:id` — remove the PDF and its stored file
-- Students can open class PDFs but cannot upload, delete, or change the shared page
+- `GET /api/materials/:id/marks` — teacher's highlights and pen notes for every marked page
+- `PUT /api/materials/:id/marks` — class teacher/admin saves the marks for one page
+- Students can open class PDFs but cannot upload, delete, change the shared page, or change the marks
 - Scanned PDFs work here; the recitation checker needs a text layer for line highlighting
+
+### PDF homework
+
+- `GET /api/homework` — role-scoped: own homework for a student, assigned homework for a teacher, all for an admin
+- `POST /api/homework` — class teacher/admin assigns a class PDF, selected pages, instructions, optional due date and selected students (default: the whole class)
+- `GET /api/homework/:id` — detail plus the student submission or, for the teacher, every student row
+- `POST /api/homework/:id/submit` — student marks the homework as done
+- `PATCH /api/homework/:id/students/:studentId` — teacher records marks (0–100) and feedback
+- `DELETE /api/homework/:id` — class teacher/admin deletes the homework and its student rows
+- Marks drawn on the class PDF stay on the page, so the student opens the same marked page and sees the teacher's highlights and notes
+
+### Class safety
+
+- `GET|POST /api/safety/words`, `DELETE /api/safety/words/:id` — admin-only blocked word and phrase list
+- `POST /api/safety/classes/:classId/transcript` — a student's browser sends short speech chunks; matching is whole-word, case/accent/diacritic-insensitive
+- `GET /api/safety/alerts?status=`, `GET /api/safety/summary` — admin-only alert feed and unread count
+- `PATCH /api/safety/alerts/:id`, `POST /api/safety/alerts/read-all` — mark alerts as read
+- A match stores class, student, teacher, word, sentence excerpt, language and time; the same word is not repeated within two minutes, and full transcripts are not stored
+- Recitation transcripts are also checked against the same list
 
 ## Tests
 
@@ -244,7 +265,12 @@ node scripts/test-chat.mjs          # 19 checks
 node scripts/test-recitation.mjs    # 13 checks
 node scripts/test-materials.mjs     # 11 checks (class PDF upload + shared page)
 node scripts/test-lesson-files.mjs  # 10 checks (lesson PDF/image/video attachments)
+node scripts/test-homework.mjs      # 20 checks (PDF marks, homework assign/submit/grade)
+node scripts/test-safety.mjs        # 17 checks (blocked words, transcript alerts, admin feed)
 ```
+
+`test-safety.mjs` removes the alerts it created at the end, so the live admin
+screen stays clean.
 
 All scripts run against demo data and clean up their own test records.
 
@@ -258,6 +284,8 @@ All scripts run against demo data and clean up their own test records.
 - P5 teacher-led chat groups and live recitation ✅
 - P5.1 class teaching PDF upload + shared page viewer ✅
 - P5.2 lesson attachments (PDF notes, images, video) ✅
+- P5.3 PDF marking + PDF homework (assign marked page, submit, grade) ✅
+- P5.4 class safety (admin word list, transcript alerts, unread notifications) ✅
 - P6 VPS deployment (Nginx + HTTPS + systemd + self-hosted Jitsi) ✅
 - P7 Vercel serverless deployment (TiDB Cloud + Vercel Blob) ✅
 - Native desktop/Android shells — built, deferred until the web app is signed off

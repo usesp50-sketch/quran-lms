@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, getServerBase, uploadMaterial } from "../api";
 import Icon from "./Icon";
+import { MarksOverlay, MarkEditor } from "./PdfMarks";
 import { openPdf, openPdfUrl, renderPdfPage } from "../lib/pdfPage";
 
 const MAX_PDF = 50 * 1024 * 1024;
@@ -23,6 +24,11 @@ export default function ClassMaterialPanel({ classId, user, isManager }) {
   const [live, setLive] = useState(null);
   const [viewer, setViewer] = useState(null);
   const [notice, setNotice] = useState("");
+  const [marksByPage, setMarksByPage] = useState({});
+  const [savingMarks, setSavingMarks] = useState(false);
+  const [annotate, setAnnotate] = useState(false);
+  const [tool, setTool] = useState("highlight");
+  const [showHomework, setShowHomework] = useState(false);
 
   async function loadMaterials() {
     const d = await api(`/materials/classes/${classId}`);
@@ -82,11 +88,19 @@ export default function ClassMaterialPanel({ classId, user, isManager }) {
   async function openMaterial(material) {
     setError("");
     setNotice("");
+    setAnnotate(false);
+    setMarksByPage({});
     setViewer({ material, pageNo: 1, doc: null, image: null, loading: true });
     try {
       const doc = await openPdfUrl(fileSrc(material));
       const pageNo = isManager ? 1 : live?.material_id === material.id ? live.page_no || 1 : 1;
-      const image = await renderPdfPage(doc, pageNo, { withLines: false, maxWidth: 1600 });
+      const [image, markData] = await Promise.all([
+        renderPdfPage(doc, pageNo, { withLines: false, maxWidth: 1600 }),
+        api(`/materials/${material.id}/marks`).catch(() => ({ pages: [] })),
+      ]);
+      const nextMarks = {};
+      for (const row of markData.pages || []) nextMarks[row.page_no] = row.marks || [];
+      setMarksByPage(nextMarks);
       setViewer({ material, pageNo, doc, image, loading: false });
       if (isManager) {
         await api(`/materials/classes/${classId}/live`, {
@@ -98,6 +112,41 @@ export default function ClassMaterialPanel({ classId, user, isManager }) {
       setError(e.message || "Could not open this PDF.");
       setViewer(null);
     }
+  }
+
+  async function saveMarks(pageNo, marks) {
+    if (!viewer?.material) return;
+    setSavingMarks(true);
+    setError("");
+    try {
+      const d = await api(`/materials/${viewer.material.id}/marks`, {
+        method: "PUT",
+        body: { page_no: pageNo, marks },
+      });
+      setMarksByPage((current) => ({ ...current, [pageNo]: d.marks || [] }));
+      setNotice(d.marks?.length ? "Marks saved." : "Marks cleared.");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSavingMarks(false);
+    }
+  }
+
+  function changeMarks(pageNo, marks) {
+    setMarksByPage((current) => ({ ...current, [pageNo]: marks }));
+    saveMarks(pageNo, marks);
+  }
+
+  function undoMark() {
+    if (!viewer) return;
+    const list = marksByPage[viewer.pageNo] || [];
+    changeMarks(viewer.pageNo, list.slice(0, -1));
+  }
+
+  function clearMarks() {
+    if (!viewer) return;
+    if (!window.confirm("Clear all marks on this page?")) return;
+    changeMarks(viewer.pageNo, []);
   }
 
   async function gotoPage(nextPage) {
@@ -243,12 +292,80 @@ export default function ClassMaterialPanel({ classId, user, isManager }) {
               </button>
             </header>
 
+            {isManager && (
+              <div className="pdf-toolbar">
+                <button
+                  type="button"
+                  className={`btn small ${annotate ? "" : "light"}`}
+                  onClick={() => setAnnotate((v) => !v)}
+                >
+                  {annotate ? "Marking on" : "Mark PDF"}
+                </button>
+                {annotate && (
+                  <>
+                    <button
+                      type="button"
+                      className={`btn small ${tool === "highlight" ? "" : "light"}`}
+                      onClick={() => setTool("highlight")}
+                    >
+                      Highlight
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn small ${tool === "pen" ? "" : "light"}`}
+                      onClick={() => setTool("pen")}
+                    >
+                      Pen
+                    </button>
+                    <button
+                      type="button"
+                      className="btn light small"
+                      onClick={undoMark}
+                      disabled={savingMarks || !(marksByPage[viewer.pageNo] || []).length}
+                    >
+                      Undo
+                    </button>
+                    <button
+                      type="button"
+                      className="btn light small"
+                      onClick={clearMarks}
+                      disabled={savingMarks || !(marksByPage[viewer.pageNo] || []).length}
+                    >
+                      Clear
+                    </button>
+                    <span className="muted small">
+                      {savingMarks ? "Saving marks…" : "Drag to highlight or write with the pen."}
+                    </span>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="btn gold small"
+                  style={{ marginLeft: "auto" }}
+                  onClick={() => setShowHomework(true)}
+                >
+                  Assign as homework
+                </button>
+              </div>
+            )}
+
             <div className="quran-body pdf-body">
               <div className="quran-stage pdf-stage">
                 {viewer.loading || !viewer.image ? (
                   <div className="quran-loading muted small">Rendering page…</div>
                 ) : (
-                  <img src={viewer.image.dataUrl} alt={`Page ${viewer.pageNo}`} />
+                  <div className={`pdf-page${annotate ? " marking" : ""}`}>
+                    <img src={viewer.image.dataUrl} alt={`Page ${viewer.pageNo}`} />
+                    {annotate ? (
+                      <MarkEditor
+                        marks={marksByPage[viewer.pageNo] || []}
+                        tool={tool}
+                        onChange={(marks) => changeMarks(viewer.pageNo, marks)}
+                      />
+                    ) : (
+                      <MarksOverlay marks={marksByPage[viewer.pageNo] || []} />
+                    )}
+                  </div>
                 )}
               </div>
               <div className="pdf-controls">
@@ -278,6 +395,19 @@ export default function ClassMaterialPanel({ classId, user, isManager }) {
             </div>
           </div>
         </div>
+      )}
+
+      {showHomework && viewer && (
+        <HomeworkModal
+          classId={classId}
+          material={viewer.material}
+          pageNo={viewer.pageNo}
+          onClose={() => setShowHomework(false)}
+          onAssigned={(message) => {
+            setShowHomework(false);
+            setNotice(message);
+          }}
+        />
       )}
     </>
   );
@@ -386,6 +516,149 @@ function UploadPdfModal({ classId, onClose, onUploaded }) {
         <div className="btn-row" style={{ marginTop: 16 }}>
           <button disabled={!file || !doc || busy} onClick={submit}>
             {busy ? (progress ? `Uploading ${progress}%…` : "Uploading…") : "Upload PDF"}
+          </button>
+          <button type="button" className="light" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HomeworkModal({ classId, material, pageNo, onClose, onAssigned }) {
+  const [students, setStudents] = useState(null);
+  const [selected, setSelected] = useState([]);
+  const [title, setTitle] = useState(`${material.title} — homework`);
+  const [pages, setPages] = useState(String(pageNo));
+  const [instructions, setInstructions] = useState("");
+  const [dueAt, setDueAt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    api(`/classes/${classId}/attendance`)
+      .then((d) => {
+        if (cancelled) return;
+        const list = d.attendance || [];
+        setStudents(list);
+        setSelected(list.map((s) => s.student_id));
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setStudents([]);
+          setError(e.message);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [classId]);
+
+  function toggle(id) {
+    setSelected((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
+    );
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!selected.length) {
+      setError("Select at least one student.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const d = await api("/homework", {
+        method: "POST",
+        body: {
+          class_id: Number(classId),
+          material_id: material.id,
+          title: title.trim(),
+          pages: pages.trim(),
+          instructions: instructions.trim(),
+          due_at: dueAt ? new Date(dueAt).toISOString() : null,
+          student_ids: selected,
+        },
+      });
+      onAssigned(d.message || "Homework assigned.");
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true">
+      <div className="modal-card quran-add">
+        <h3>Assign PDF homework</h3>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          The marks you draw on <b>{material.title}</b> stay on the PDF, so students open the same page and see your
+          highlights and notes. They then mark it as done for you to review.
+        </p>
+
+        <label className="field-label">Title</label>
+        <input
+          value={title}
+          maxLength={160}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Homework — page 42"
+        />
+
+        <div className="quran-add-fields">
+          <div>
+            <label className="field-label">Pages to read</label>
+            <input
+              value={pages}
+              maxLength={120}
+              onChange={(e) => setPages(e.target.value)}
+              placeholder="1-3"
+            />
+          </div>
+          <div>
+            <label className="field-label">Due (optional)</label>
+            <input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+          </div>
+        </div>
+
+        <label className="field-label">Instructions</label>
+        <textarea
+          rows={3}
+          value={instructions}
+          maxLength={2000}
+          onChange={(e) => setInstructions(e.target.value)}
+          placeholder="Memorise these lines and submit before the next class."
+        />
+
+        <label className="field-label">
+          Students{students ? ` (${students.length})` : ""}
+        </label>
+        {students === null ? (
+          <p className="muted small">Loading students…</p>
+        ) : students.length === 0 ? (
+          <p className="muted small">No enrolled students in this class.</p>
+        ) : (
+          <div className="hw-student-list">
+            {students.map((s) => (
+              <label key={s.student_id} className="hw-student">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(s.student_id)}
+                  onChange={() => toggle(s.student_id)}
+                />
+                <span>{s.name}</span>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {error && <div className="alert">{error}</div>}
+
+        <div className="btn-row" style={{ marginTop: 16 }}>
+          <button disabled={busy || !students?.length || !selected.length} onClick={submit}>
+            {busy ? "Assigning…" : "Assign homework"}
           </button>
           <button type="button" className="light" onClick={onClose} disabled={busy}>
             Cancel

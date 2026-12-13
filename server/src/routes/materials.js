@@ -256,6 +256,92 @@ router.post("/classes/:classId/live", async (req, res, next) => {
   }
 });
 
+// ---------- Teacher marks drawn on a PDF page (also shown in homework) ----------
+const cleanUnit = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0;
+};
+
+function cleanMarks(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 200).map((mark) => {
+    const type = mark?.type === "pen" ? "pen" : "highlight";
+    const color = /^#[0-9a-f]{3,8}$/i.test(String(mark?.color || "")) ? mark.color : "#d9a441";
+    if (type === "pen") {
+      const points = Array.isArray(mark?.points)
+        ? mark.points.slice(0, 500).map((p) => ({ x: cleanUnit(p?.x), y: cleanUnit(p?.y) }))
+        : [];
+      return { type, color, points };
+    }
+    return {
+      type: "highlight",
+      color,
+      x: cleanUnit(mark?.x),
+      y: cleanUnit(mark?.y),
+      w: cleanUnit(mark?.w) || 0.05,
+      h: cleanUnit(mark?.h) || 0.03,
+    };
+  });
+}
+
+router.get("/:id/marks", async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid PDF." });
+    const material = await loadMaterial(id);
+    if (!material) return res.status(404).json({ error: "PDF not found." });
+    const { allowed } = await classAccess(req.user, material.class_id);
+    if (!allowed) return res.status(403).json({ error: "You are not allowed to open this class." });
+
+    const [rows] = await pool.query(
+      `SELECT page_no, marks, updated_at FROM class_material_marks
+       WHERE material_id = ? ORDER BY page_no`,
+      [id]
+    );
+    res.json({
+      pages: rows.map((r) => ({
+        page_no: r.page_no,
+        marks: typeof r.marks === "string" ? JSON.parse(r.marks) : r.marks,
+        updated_at: r.updated_at,
+      })),
+    });
+  } catch (e) {
+    next(e);
+  }
+});
+
+router.put("/:id/marks", async (req, res, next) => {
+  try {
+    const id = parseId(req.params.id);
+    const pageNo = cleanPage(req.body?.page_no);
+    if (!id || !pageNo) return res.status(400).json({ error: "Invalid page." });
+    const material = await loadMaterial(id);
+    if (!material) return res.status(404).json({ error: "PDF not found." });
+    const { allowed, manager } = await classAccess(req.user, material.class_id);
+    if (!allowed) return res.status(403).json({ error: "You are not allowed to open this class." });
+    if (!manager) return res.status(403).json({ error: "Only the class teacher can mark the PDF." });
+
+    const marks = cleanMarks(req.body?.marks);
+    if (!marks.length) {
+      await pool.query("DELETE FROM class_material_marks WHERE material_id = ? AND page_no = ?", [
+        id,
+        pageNo,
+      ]);
+      return res.json({ message: "Marks cleared.", page_no: pageNo, marks: [] });
+    }
+
+    await pool.query(
+      `INSERT INTO class_material_marks (material_id, page_no, marks, updated_by)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE marks = VALUES(marks), updated_by = VALUES(updated_by)`,
+      [id, pageNo, JSON.stringify(marks), req.user.id]
+    );
+    res.json({ message: "Marks saved.", page_no: pageNo, marks });
+  } catch (e) {
+    next(e);
+  }
+});
+
 router.delete("/:id", async (req, res, next) => {
   try {
     const id = parseId(req.params.id);

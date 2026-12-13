@@ -21,6 +21,8 @@ import chatRoutes from "./routes/chat.js";
 import recitationRoutes from "./routes/recitation.js";
 import materialRoutes from "./routes/materials.js";
 import uploadRoutes from "./routes/uploads.js";
+import homeworkRoutes from "./routes/homework.js";
+import safetyRoutes from "./routes/safety.js";
 import { pool } from "./db.js";
 import { UPLOAD_DRIVER } from "./media.js";
 import { JITSI_DOMAIN, JITSI_ORIGINS, warnAboutFallback } from "./lib/jitsi.js";
@@ -110,6 +112,8 @@ app.use("/api/teachers", teacherRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/recitation", recitationRoutes);
 app.use("/api/materials", materialRoutes);
+app.use("/api/homework", homeworkRoutes);
+app.use("/api/safety", safetyRoutes);
 app.use("/api/uploads", uploadRoutes);
 
 // Unknown API route -> JSON 404 (never the SPA shell).
